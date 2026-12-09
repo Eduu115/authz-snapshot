@@ -138,7 +138,7 @@ class SnapshotParserTest {
     }
 
     @Test
-    void endpointSourceIsNotStoredSoParsedEndpointsAreMvc() {
+    void endpointSourceIsNotStoredAndDoesNotAffectEquality() {
         Endpoint actuator = new Endpoint(GET, "/actuator/health", "", "-", EndpointSource.ACTUATOR);
         AccessMatrix m = new AccessMatrix(
                 "t", List.of(ANON), List.of(), List.of(AccessRow.of(actuator, verdicts(ANON, ALLOW), "x")));
@@ -146,7 +146,7 @@ class SnapshotParserTest {
         AccessMatrix parsed = parser.parse(writer.write(m));
 
         assertThat(parsed.rows().get(0).endpoint().source()).isEqualTo(EndpointSource.MVC);
-        assertThat(parsed).isNotEqualTo(m);
+        assertThat(parsed).isEqualTo(m);
         assertThat(SnapshotDiff.compare(m, parsed).isEmpty()).isTrue();
     }
 

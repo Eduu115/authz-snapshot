@@ -81,16 +81,18 @@ class JsonReportTest {
     }
 
     @Test
-    void rejectsSubjectsThatShareAName() {
+    void subjectsThatShareANameCannotReachTheReport() {
+        // The model refuses such a matrix, so verdicts keyed by subject name in the report can never collide.
         Subject authority = Subject.authority("ops");
         Subject custom = Subject.custom("ops");
-        AccessMatrix matrix = new AccessMatrix(
-                "m",
-                List.of(authority, custom),
-                List.of(),
-                List.of(AccessRow.of(
-                        ReportFixtures.GET_ITEMS, Map.of(authority, Verdict.ALLOW, custom, Verdict.DENY), "x")));
-        assertThatThrownBy(() -> JsonReport.write(matrix, List.of(), "v"))
+        assertThatThrownBy(() -> new AccessMatrix(
+                        "m",
+                        List.of(authority, custom),
+                        List.of(),
+                        List.of(AccessRow.of(
+                                ReportFixtures.GET_ITEMS,
+                                Map.of(authority, Verdict.ALLOW, custom, Verdict.DENY),
+                                "x"))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("'ops'");
     }

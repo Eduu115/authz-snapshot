@@ -151,9 +151,6 @@ class SnapshotWriterTest {
                 new AccessMatrix("t", List.of(Subject.custom("a, b")), List.of(), List.of()), "custom subject name");
         assertRejected(
                 new AccessMatrix("t", List.of(Subject.custom("a ")), List.of(), List.of()), "custom subject name");
-        assertRejected(
-                new AccessMatrix("t", List.of(Subject.authority("x"), Subject.custom("x")), List.of(), List.of()),
-                "share the column name");
         assertRejected(new AccessMatrix("t", List.of(Subject.authority("x\ny")), List.of(), List.of()), "single line");
         assertRejected(pathMatrix("/a [b]", "", "H#h"), "must not contain ' ['");
         assertRejected(pathMatrix("/a\nb", "", "H#h"), "path must be a single line");
