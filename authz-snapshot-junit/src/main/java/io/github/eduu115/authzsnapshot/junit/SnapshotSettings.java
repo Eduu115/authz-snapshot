@@ -1,6 +1,7 @@
 package io.github.eduu115.authzsnapshot.junit;
 
 import io.github.eduu115.authzsnapshot.servlet.AnalysisOptions;
+import io.github.eduu115.authzsnapshot.servlet.findings.FindingsOptions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -19,14 +20,24 @@ import org.springframework.core.annotation.MergedAnnotations.SearchStrategy;
  * The resolved configuration of one test class: annotation attributes, then {@code authz-snapshot.properties}, then the
  * defaults, attribute by attribute. A record, so it can be part of the cache key together with the application context.
  */
-record SnapshotSettings(Path snapshot, String title, Set<String> extraAuthorities, List<String> excludePaths) {
+record SnapshotSettings(
+        Path snapshot,
+        String title,
+        Set<String> extraAuthorities,
+        List<String> excludePaths,
+        Path baseline,
+        Set<String> trustedAuthorities,
+        Path reportDir) {
 
     static final String PROPERTIES_FILE = "authz-snapshot.properties";
     static final String DEFAULT_SNAPSHOT = "authz-snapshot.md";
+    static final String DEFAULT_BASELINE = "authz-baseline.json";
+    static final String DEFAULT_REPORT_DIR = "target";
 
     SnapshotSettings {
         extraAuthorities = Set.copyOf(extraAuthorities);
         excludePaths = List.copyOf(excludePaths);
+        trustedAuthorities = Set.copyOf(trustedAuthorities);
     }
 
     static SnapshotSettings resolve(Class<?> testClass) {
@@ -47,12 +58,37 @@ record SnapshotSettings(Path snapshot, String title, Set<String> extraAuthoritie
         List<String> excludes = firstNonEmpty(
                 annotation.isPresent() ? annotation.getStringArray("excludePaths") : new String[0],
                 properties.getProperty("authz.excludePaths"));
+        String baseline = firstNonBlank(
+                annotation.isPresent() ? annotation.getString("baseline") : "",
+                properties.getProperty("authz.baseline"),
+                DEFAULT_BASELINE);
+        List<String> trusted = firstNonEmpty(
+                annotation.isPresent() ? annotation.getStringArray("trustedAuthorities") : new String[0],
+                properties.getProperty("authz.trustedAuthorities"));
+        String reportDir = firstNonBlank(
+                annotation.isPresent() ? annotation.getString("reportDir") : "",
+                properties.getProperty("authz.reportDir"),
+                DEFAULT_REPORT_DIR);
         return new SnapshotSettings(
-                Path.of(snapshot).toAbsolutePath().normalize(), title, new LinkedHashSet<>(extras), excludes);
+                absolute(snapshot),
+                title,
+                new LinkedHashSet<>(extras),
+                excludes,
+                absolute(baseline),
+                trusted.isEmpty() ? FindingsOptions.defaults().trustedAuthorities() : new LinkedHashSet<>(trusted),
+                absolute(reportDir));
     }
 
     AnalysisOptions toOptions() {
         return new AnalysisOptions(title, extraAuthorities, excludePaths);
+    }
+
+    FindingsOptions findingsOptions() {
+        return new FindingsOptions(trustedAuthorities);
+    }
+
+    private static Path absolute(String path) {
+        return Path.of(path).toAbsolutePath().normalize();
     }
 
     /** The annotation on the class, its hierarchy or meta-annotations, or on an enclosing class for {@code @Nested}. */
