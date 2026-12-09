@@ -43,12 +43,13 @@ jobs:
           -Djunit.version=${{ matrix.junit }}
 
   golden:
-    name: Golden fixture oracle / ${{ matrix.boot }}
+    name: Fixture ${{ matrix.fixture }} / ${{ matrix.boot }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Standalone builds of the same golden app on Spring Boot 3.5 (Security 6.5) and 4.0 (Security 7.0).
+        # Standalone builds of each fixture app on Spring Boot 3.5 (Security 6.5) and 4.0 (Security 7.0).
+        fixture: [golden, golden-no-method-security]
         boot: [boot35, boot4]
     steps:
       - uses: actions/checkout@v4
@@ -62,5 +63,5 @@ jobs:
       - name: Install the library
         run: ./mvnw -B install -DskipTests
       - name: Oracle and discovery tests
-        working-directory: fixtures/golden/${{ matrix.boot }}
+        working-directory: fixtures/${{ matrix.fixture }}/${{ matrix.boot }}
         run: ./mvnw -B test
