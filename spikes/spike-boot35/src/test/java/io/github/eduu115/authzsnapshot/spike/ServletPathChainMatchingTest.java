@@ -71,4 +71,17 @@ class ServletPathChainMatchingTest {
                     + (chain == null ? null : SyntheticRequestChainMatchingTest.nameOf(chain)));
         }
     }
+
+    @Test
+    void requestWithoutThePrefixAtAll_stillSelectsTheRightChainInSecurity65() {
+        // URI and servletPath both WITHOUT /app, although the app is configured with spring.mvc.servlet.path=/app.
+        // OBSERVED in 6.5: still correct, the Mvc/Ant matchers of securityMatcher() ignore the prefix.
+        for (Ep ep : Spike.ENDPOINTS) {
+            MockHttpServletRequest r = Spike.syntheticRequest(ep);
+            SecurityFilterChain chain = SyntheticRequestChainMatchingTest.select(fcp, r);
+            Spike.obs("1-servletPath", ep + " form=NO_PREFIX_AT_ALL chain="
+                    + (chain == null ? null : SyntheticRequestChainMatchingTest.nameOf(chain)));
+            assertThat(SyntheticRequestChainMatchingTest.nameOf(chain)).isEqualTo(ep.expectedChain());
+        }
+    }
 }
