@@ -157,8 +157,9 @@ classes, and it does not; per-line code chosen at runtime is exactly what the st
 * Deny-list of infrastructure auto-configuration. A new kind of infrastructure that the word list does not know would not
   be switched off and could try to connect. The sentinel test is the guard in this repo; users can add
   `spring.autoconfigure.exclude` in `@AuthzSnapshotTest(properties = ...)`, which is merged.
-* `@ConfigurationProperties` beans that are not scanned become mocks, whose getters return `null`; code that reads them in
-  a constructor (for example a JWT key built from the secret) fails. Not covered by the PoC; `keep` is the way out.
+* `@ConfigurationProperties` types that are not scanned are bound for real with Boot's `Binder` against the context
+  environment (declared defaults plus what the test sets), never mocked; if binding fails they fall back to a mock and a
+  warning is logged. Added after the PoC; validation annotations are not applied.
 * Code that runs at startup against a mock (a `@PostConstruct` or runner that does `repository.findX().orElseThrow()`) can
   fail; with the default scan such classes are not loaded.
 * `scan = ALL` hits the by-name lookups described under (a1).

@@ -3,6 +3,7 @@ package io.github.eduu115.authzsnapshot.automock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.eduu115.authzsnapshot.automock.config.JwtProperties;
 import io.github.eduu115.authzsnapshot.automock.repo.AccountRepository;
 import io.github.eduu115.authzsnapshot.automock.security.JwtAuthenticationFilter;
 import io.github.eduu115.authzsnapshot.automock.security.OrderAccessChecker;
@@ -16,6 +17,7 @@ import io.github.eduu115.authzsnapshot.servlet.AuthzAnalyzer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -91,6 +93,20 @@ class SliceBehaviourTest {
         assertThat(Mockito.mockingDetails(context.getBean(OrderController.class)).isMock()).isFalse();
         assertThat(context.getBean(AutomockRegistry.class).mockedTypes())
                 .doesNotContain(PasswordEncoder.class.getName(), JwtAuthenticationFilter.class.getName());
+    }
+
+    @Test
+    void configurationPropertiesAreBoundForRealWithTheirDefaultsNotMocked() {
+        JwtProperties properties = context.getBean(JwtProperties.class);
+        assertThat(Mockito.mockingDetails(properties).isMock()).isFalse();
+        assertThat(properties.getExpiry()).isEqualTo(Duration.ofHours(1));
+        assertThat(properties.getIssuer()).isEqualTo("orders-service");
+        assertThat(properties.getSecret()).as("no secret anywhere").isNull();
+        AutomockRegistry registry = context.getBean(AutomockRegistry.class);
+        assertThat(registry.boundTypes()).containsExactly(JwtProperties.class.getName());
+        assertThat(registry.mockedTypes()).doesNotContain(JwtProperties.class.getName());
+        Object filter = context.getBean(JwtAuthenticationFilter.class);
+        assertThat(ReflectionTestUtils.getField(filter, "properties")).isSameAs(properties);
     }
 
     @Test

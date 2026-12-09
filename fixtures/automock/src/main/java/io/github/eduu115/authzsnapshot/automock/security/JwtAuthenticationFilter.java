@@ -1,5 +1,6 @@
 package io.github.eduu115.authzsnapshot.automock.security;
 
+import io.github.eduu115.authzsnapshot.automock.config.JwtProperties;
 import io.github.eduu115.authzsnapshot.automock.service.JwtService;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.FilterChain;
@@ -18,17 +19,20 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwt;
+    private final JwtProperties properties;
 
     @Value("${app.jwt.secret}")
     private String secret;
 
-    public JwtAuthenticationFilter(JwtService jwt) {
+    public JwtAuthenticationFilter(JwtService jwt, JwtProperties properties) {
         this.jwt = jwt;
+        this.properties = properties;
     }
 
     @PostConstruct
     void checkConfiguration() {
-        if (secret == null) {
+        // reads the bound settings while the filter is created, as real services do
+        if (secret == null || properties.getExpiry().isNegative()) {
             throw new IllegalStateException("app.jwt.secret is required");
         }
     }
