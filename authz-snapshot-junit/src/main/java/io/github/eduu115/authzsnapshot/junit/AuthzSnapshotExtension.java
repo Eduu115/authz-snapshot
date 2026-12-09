@@ -47,10 +47,14 @@ public final class AuthzSnapshotExtension implements ParameterResolver {
                     .getStore(NAMESPACE)
                     .getOrComputeIfAbsent(
                             new CacheKey(context, settings),
-                            key -> new Analysis(
-                                    AuthzAnalyzer.analyze(
-                                            context, key.settings().toOptions()),
-                                    key.settings()),
+                            key -> {
+                                Analysis created = new Analysis(
+                                        AuthzAnalyzer.analyze(
+                                                context, key.settings().toOptions()),
+                                        key.settings());
+                                new AuthzReport(created.result(), created.settings(), message -> {}).writeReports();
+                                return created;
+                            },
                             Analysis.class);
         } catch (RuntimeException e) {
             throw new ParameterResolutionException("The authz snapshot analysis failed: " + e.getMessage(), e);
@@ -60,7 +64,7 @@ public final class AuthzSnapshotExtension implements ParameterResolver {
         }
         return new AuthzReport(
                 analysis.result(),
-                analysis.settings().snapshot(),
+                analysis.settings(),
                 message -> extensionContext.publishReportEntry(AuthzReport.REPORT_KEY, message));
     }
 

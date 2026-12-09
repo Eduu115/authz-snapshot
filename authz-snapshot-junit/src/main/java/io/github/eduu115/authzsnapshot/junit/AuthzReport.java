@@ -1,15 +1,25 @@
 package io.github.eduu115.authzsnapshot.junit;
 
 import io.github.eduu115.authzsnapshot.core.model.AccessMatrix;
+import io.github.eduu115.authzsnapshot.core.model.Finding;
+import io.github.eduu115.authzsnapshot.core.model.Severity;
+import io.github.eduu115.authzsnapshot.core.report.Baseline;
+import io.github.eduu115.authzsnapshot.core.report.BaselineCodec;
+import io.github.eduu115.authzsnapshot.core.report.BaselineResult;
+import io.github.eduu115.authzsnapshot.core.report.JsonReport;
+import io.github.eduu115.authzsnapshot.core.report.RuleCatalog;
+import io.github.eduu115.authzsnapshot.core.report.SarifReport;
 import io.github.eduu115.authzsnapshot.core.snapshot.SnapshotDiff;
 import io.github.eduu115.authzsnapshot.core.snapshot.SnapshotFormatException;
 import io.github.eduu115.authzsnapshot.core.snapshot.SnapshotParser;
 import io.github.eduu115.authzsnapshot.servlet.AnalysisResult;
+import io.github.eduu115.authzsnapshot.servlet.findings.Findings;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import org.opentest4j.AssertionFailedError;
@@ -28,16 +38,23 @@ public final class AuthzReport {
     static final String CI_PROPERTY = "authz.ci";
     static final String REPORT_KEY = "authz-snapshot";
 
+    static final String JSON_REPORT = "authz-report.json";
+    static final String SARIF_REPORT = "authz.sarif";
+    static final String SOURCE_ROOT = "src/main/java";
+
     private final AnalysisResult result;
+    private final SnapshotSettings settings;
     private final Path snapshotFile;
     private final Consumer<String> reporter;
+    private List<Finding> findings;
 
     /**
      * @param reporter receives the notices of this report (publishes them as test report entries)
      */
-    AuthzReport(AnalysisResult result, Path snapshotFile, Consumer<String> reporter) {
+    AuthzReport(AnalysisResult result, SnapshotSettings settings, Consumer<String> reporter) {
         this.result = Objects.requireNonNull(result, "result");
-        this.snapshotFile = Objects.requireNonNull(snapshotFile, "snapshotFile");
+        this.settings = Objects.requireNonNull(settings, "settings");
+        this.snapshotFile = settings.snapshot();
         this.reporter = Objects.requireNonNull(reporter, "reporter");
     }
 
@@ -53,6 +70,103 @@ public final class AuthzReport {
     /** The snapshot text this analysis would write. */
     public String markdown() {
         return result.toMarkdown();
+    }
+
+    /** Every finding of the analysis (AZ001 to AZ007), sorted by baseline key, before the baseline is applied. */
+    public List<Finding> findings() {
+        if (findings == null) {
+            findings = Findings.of(result, settings.findingsOptions());
+        }
+        return findings;
+    }
+
+    /** The findings split into accepted (in the baseline), remaining, and stale baseline entries. */
+    public BaselineResult baselineResult() {
+        return baseline().apply(findings());
+    }
+
+    /** The baseline file this report reads, resolved from the annotation and the properties file. */
+    public Path baselineFile() {
+        return settings.baseline();
+    }
+
+    /**
+     * Fails when a finding at or above {@code minimum} is not accepted in the baseline. The message lists each finding
+     * with what to do, and the baseline entry to add if the finding is intended. Stale baseline entries (accepting a
+     * finding that no longer exists) are reported as a notice, not a failure.
+     */
+    public void assertNoFindings(Severity minimum) {
+        Objects.requireNonNull(minimum, "minimum");
+        BaselineResult applied = baselineResult();
+        for (Baseline.Entry stale : applied.stale()) {
+            notice("Stale baseline entry in " + baselineFile() + ": '" + stale.key()
+                    + "' accepts a finding that no longer exists. Remove it.");
+        }
+        List<Finding> failing = applied.remaining().stream()
+                .filter(finding -> finding.severity().isAtLeast(minimum))
+                .toList();
+        if (failing.isEmpty()) {
+            return;
+        }
+        StringBuilder message = new StringBuilder();
+        message.append(failing.size())
+                .append(failing.size() == 1 ? " authz finding" : " authz findings")
+                .append(" at or above ")
+                .append(minimum)
+                .append(" not accepted in ")
+                .append(baselineFile())
+                .append(":\n");
+        for (Finding finding : failing) {
+            message.append("\n- ")
+                    .append(finding.severity())
+                    .append(' ')
+                    .append(finding.baselineKey())
+                    .append("\n  ")
+                    .append(finding.message())
+                    .append("\n  Fix: ")
+                    .append(finding.remediation());
+            finding.locationIfAny()
+                    .filter(location -> location.line() > 0)
+                    .ifPresent(location -> message.append("\n  At: ")
+                            .append(location.sourceFile())
+                            .append(':')
+                            .append(location.line()));
+        }
+        message.append("\n\nIf a finding is intended, accept it in ")
+                .append(baselineFile().getFileName())
+                .append(" with a justification, for example:\n")
+                .append(BaselineCodec.write(new Baseline(failing.stream()
+                        .map(finding -> new Baseline.Entry(finding.baselineKey(), "<why this is intended>"))
+                        .toList())));
+        throw new AssertionFailedError(message.toString());
+    }
+
+    /**
+     * Writes {@code authz-report.json} (matrix and findings, for tools) and {@code authz.sarif} (findings, for GitHub
+     * code scanning) to the report directory. Called once per analysis by the extension.
+     */
+    void writeReports() {
+        String version = toolVersion();
+        Path dir = settings.reportDir();
+        write(dir.resolve(JSON_REPORT), JsonReport.write(matrix(), findings(), version));
+        write(dir.resolve(SARIF_REPORT), SarifReport.write(findings(), RuleCatalog.standard(), version, SOURCE_ROOT));
+    }
+
+    private Baseline baseline() {
+        Path file = baselineFile();
+        if (!Files.exists(file)) {
+            return Baseline.empty();
+        }
+        try {
+            return BaselineCodec.read(read(file));
+        } catch (IllegalArgumentException e) {
+            throw new AssertionFailedError("The authz baseline " + file + " is not valid: " + e.getMessage());
+        }
+    }
+
+    private static String toolVersion() {
+        String version = AuthzReport.class.getPackage().getImplementationVersion();
+        return version == null || version.isBlank() ? "dev" : version;
     }
 
     /** The snapshot file this report is checked against, resolved from the annotation and the properties file. */

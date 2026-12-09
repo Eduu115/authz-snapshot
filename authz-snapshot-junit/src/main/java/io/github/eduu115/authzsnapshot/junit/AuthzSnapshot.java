@@ -28,6 +28,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * defaults. The extension reads this annotation with Spring's {@code MergedAnnotations}, so other annotations can carry
  * it as a meta-annotation and alias its attributes with {@code @AliasFor}.
  *
+ * <p>Findings (design §7): {@link AuthzReport#assertNoFindings} fails on findings at or above a severity that are not
+ * accepted in the baseline file. Every analysis also writes {@code authz-report.json} and {@code authz.sarif} (for
+ * GitHub code scanning) to the report directory.
+ *
  * <p>Snapshot flow:
  *
  * <ul>
@@ -59,4 +63,19 @@ public @interface AuthzSnapshot {
 
     /** Ant-style patterns of endpoint mappings to leave out of the snapshot ({@code /actuator/**}). */
     String[] excludePaths() default {};
+
+    /**
+     * Baseline of accepted findings, relative to the working directory; default {@code authz-baseline.json}. A missing
+     * file means nothing is accepted.
+     */
+    String baseline() default "";
+
+    /** Authorities that may act on any object, so they never trigger AZ001; default {@code ROLE_ADMIN}. */
+    String[] trustedAuthorities() default {};
+
+    /**
+     * Directory for {@code authz-report.json} and {@code authz.sarif}, relative to the working directory; default
+     * {@code target}. Use {@code build} with Gradle.
+     */
+    String reportDir() default "";
 }
