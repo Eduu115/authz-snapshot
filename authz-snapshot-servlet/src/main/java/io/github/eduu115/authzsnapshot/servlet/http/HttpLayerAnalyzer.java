@@ -131,10 +131,14 @@ public final class HttpLayerAnalyzer {
             verdicts.put(subject, verdictFor(chain, matches, subject, request, requestLine));
         }
         List<String> parts = new ArrayList<>();
+        List<String> deciding = new ArrayList<>();
         for (Match match : matches) {
             parts.add(match.explanation);
+            if (match.rule != null) {
+                deciding.add(match.rule.rule.label());
+            }
         }
-        return HttpLayerResult.of(verdicts, "http " + String.join(" + ", parts), true);
+        return HttpLayerResult.of(verdicts, "http " + String.join(" + ", parts), true, deciding);
     }
 
     /**

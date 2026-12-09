@@ -172,6 +172,21 @@ public final class MethodLayerAnalyzer {
     }
 
     /**
+     * Whether the handler carries any method security annotation that Spring would read, whether or not method security
+     * is enabled. A conflict counts as annotated. Feeds AZ004 (annotations ignored because method security is off).
+     */
+    public boolean hasSecurityAnnotations(HandlerMethod handler) {
+        Objects.requireNonNull(handler, "handler");
+        Class<?> targetClass = ClassUtils.getUserClass(handler.getBeanType());
+        Method method = AopUtils.getMostSpecificMethod(handler.getMethod(), targetClass);
+        try {
+            return !scan(method, targetClass).isEmpty();
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    /**
      * Empty when the handler carries no security annotation, or when the context has no method security at all (Spring
      * then ignores the annotations).
      */
