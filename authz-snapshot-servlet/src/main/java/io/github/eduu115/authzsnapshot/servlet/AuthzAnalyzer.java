@@ -1,0 +1,151 @@
+package io.github.eduu115.authzsnapshot.servlet;
+
+import io.github.eduu115.authzsnapshot.core.model.AccessMatrix;
+import io.github.eduu115.authzsnapshot.core.model.AccessRow;
+import io.github.eduu115.authzsnapshot.core.model.Subject;
+import io.github.eduu115.authzsnapshot.core.model.Verdict;
+import io.github.eduu115.authzsnapshot.servlet.discovery.DiscoveredEndpoint;
+import io.github.eduu115.authzsnapshot.servlet.discovery.EndpointDiscovery;
+import io.github.eduu115.authzsnapshot.servlet.discovery.SyntheticRequestFactory;
+import io.github.eduu115.authzsnapshot.servlet.http.HttpLayerAnalyzer;
+import io.github.eduu115.authzsnapshot.servlet.http.HttpLayerResult;
+import io.github.eduu115.authzsnapshot.servlet.method.MethodLayerAnalyzer;
+import io.github.eduu115.authzsnapshot.servlet.method.MethodLayerResult;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import org.springframework.context.ApplicationContext;
+import org.springframework.web.method.HandlerMethod;
+
+/**
+ * Computes the access matrix of a Spring Security Servlet/MVC application from its running context (design §4).
+ *
+ * <pre>{@code
+ * @SpringBootTest   // or @WebMvcTest with the security configuration imported
+ * class AccessMatrixTest {
+ *     @Autowired ApplicationContext context;
+ *
+ *     @Test
+ *     void printTheMatrix() {
+ *         System.out.println(AuthzAnalyzer.analyze(context).toMarkdown());
+ *     }
+ * }
+ * }</pre>
+ *
+ * <ol>
+ *   <li>Endpoints come from {@link EndpointDiscovery}.
+ *   <li>Subjects are {@code anon}, {@code auth} and every authority named in the HTTP rules and in the security
+ *       annotations, with the role prefix applied. Roles that only exist through a role hierarchy cannot be enumerated;
+ *       they still count when Spring evaluates a rule.
+ *   <li>Each cell is {@code http ∧ method} with three-valued logic (§4.6): ✗ wins, then {@code !}, then {@code ?}.
+ *   <li>A row discovery could not sample is {@code !} in every cell, with the reason in the Why column.
+ * </ol>
+ *
+ * Nothing in the application runs: no controller, no service, no filter other than the authorization managers.
+ */
+public final class AuthzAnalyzer {
+
+    private static final String WHY_SEPARATOR = " · ";
+    private static final String CUSTOM_FILTERS_NOTE = "Custom filters, not interpreted: ";
+    private static final String DEFAULT_TITLE = "application";
+
+    private AuthzAnalyzer() {}
+
+    /** Analyses the context; the title is {@code spring.application.name}, or {@code application}. */
+    public static AnalysisResult analyze(ApplicationContext context) {
+        Objects.requireNonNull(context, "context");
+        String name = context.getEnvironment().getProperty("spring.application.name");
+        return analyze(context, name == null || name.isBlank() ? DEFAULT_TITLE : name.strip());
+    }
+
+    public static AnalysisResult analyze(ApplicationContext context, String title) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(title, "title");
+
+        List<DiscoveredEndpoint> endpoints = new EndpointDiscovery(context).discover();
+        SyntheticRequestFactory requests = new SyntheticRequestFactory(context);
+        HttpLayerAnalyzer http = new HttpLayerAnalyzer(context);
+        MethodLayerAnalyzer method = new MethodLayerAnalyzer(context);
+
+        List<Subject> subjects = subjects(http, method, handlers(endpoints));
+
+        List<AccessRow> rows = new ArrayList<>(endpoints.size());
+        for (DiscoveredEndpoint endpoint : endpoints) {
+            rows.add(row(endpoint, subjects, requests, http, method));
+        }
+
+        List<String> notes = new ArrayList<>();
+        List<String> customFilters = http.customFilters();
+        if (!customFilters.isEmpty()) {
+            notes.add(CUSTOM_FILTERS_NOTE
+                    + String.join(
+                            ", ",
+                            customFilters.stream()
+                                    .map(filter -> "`" + filter + "`")
+                                    .toList()));
+        }
+
+        AccessMatrix matrix = new AccessMatrix(title, subjects, notes, rows);
+        return new AnalysisResult(matrix, http.rules(), method.methodSecurityEnabled(), http.warnings());
+    }
+
+    private static List<HandlerMethod> handlers(List<DiscoveredEndpoint> endpoints) {
+        List<HandlerMethod> handlers = new ArrayList<>();
+        endpoints.forEach(endpoint -> endpoint.handlerMethodIfAny().ifPresent(handlers::add));
+        return handlers;
+    }
+
+    private static List<Subject> subjects(
+            HttpLayerAnalyzer http, MethodLayerAnalyzer method, Collection<HandlerMethod> handlers) {
+        Set<String> authorities = new TreeSet<>(http.referencedAuthorities());
+        authorities.addAll(method.referencedAuthorities(handlers));
+        Set<Subject> subjects = new LinkedHashSet<>();
+        subjects.add(Subject.anonymous());
+        subjects.add(Subject.authenticated());
+        authorities.forEach(authority -> subjects.add(Subject.authority(authority)));
+        return List.copyOf(subjects);
+    }
+
+    private static AccessRow row(
+            DiscoveredEndpoint endpoint,
+            List<Subject> subjects,
+            SyntheticRequestFactory requests,
+            HttpLayerAnalyzer http,
+            MethodLayerAnalyzer method) {
+        Optional<String> review = endpoint.reviewReasonIfAny();
+        if (review.isPresent()) {
+            return AccessRow.of(endpoint.endpoint(), uniform(subjects, Verdict.REVIEW), "review: " + review.get());
+        }
+
+        HttpLayerResult httpResult = http.evaluate(requests.create(endpoint), subjects);
+        Optional<MethodLayerResult> methodResult =
+                endpoint.handlerMethodIfAny().flatMap(handler -> method.evaluate(handler, subjects));
+
+        Map<Subject, Verdict> cells = new TreeMap<>();
+        for (Subject subject : subjects) {
+            Verdict cell = httpResult.verdicts().get(subject);
+            if (methodResult.isPresent()) {
+                cell = cell.and(methodResult.get().verdicts().get(subject));
+            }
+            cells.put(subject, cell);
+        }
+        String why = httpResult.explanation()
+                + methodResult
+                        .map(result -> WHY_SEPARATOR + result.explanation())
+                        .orElse("");
+        return AccessRow.of(endpoint.endpoint(), cells, why);
+    }
+
+    private static Map<Subject, Verdict> uniform(List<Subject> subjects, Verdict verdict) {
+        Map<Subject, Verdict> cells = new TreeMap<>();
+        subjects.forEach(subject -> cells.put(subject, verdict));
+        return cells;
+    }
+}
