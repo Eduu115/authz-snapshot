@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Java ${{ matrix.java }} / Security ${{ matrix.security }} / Framework ${{ matrix.framework }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 25]
+        include:
+          # Each pair is a Spring Security line with the Spring Framework line it ships against.
+          # Versions are checked on Maven Central; bump them when new patch/minor releases appear.
+          - { security: "6.5.11", framework: "6.2.19" } # 6.5.x
+          - { security: "7.0.9", framework: "7.0.11" } # 7.0.x
+          - { security: "7.2.0", framework: "7.1.0" } # latest 7.y
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Build and verify
+        run: >
+          ./mvnw -B verify
+          -Dspring-security.version=${{ matrix.security }}
+          -Dspring-framework.version=${{ matrix.framework }}
