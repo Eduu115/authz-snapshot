@@ -60,21 +60,29 @@ public final class AuthzAnalyzer {
 
     /** Analyses the context; the title is {@code spring.application.name}, or {@code application}. */
     public static AnalysisResult analyze(ApplicationContext context) {
-        Objects.requireNonNull(context, "context");
-        String name = context.getEnvironment().getProperty("spring.application.name");
-        return analyze(context, name == null || name.isBlank() ? DEFAULT_TITLE : name.strip());
+        return analyze(context, AnalysisOptions.defaults());
     }
 
     public static AnalysisResult analyze(ApplicationContext context, String title) {
-        Objects.requireNonNull(context, "context");
         Objects.requireNonNull(title, "title");
+        return analyze(context, AnalysisOptions.defaults().withTitle(title));
+    }
 
-        List<DiscoveredEndpoint> endpoints = new EndpointDiscovery(context).discover();
+    public static AnalysisResult analyze(ApplicationContext context, AnalysisOptions options) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(options, "options");
+        String title = options.titleIfAny().orElseGet(() -> defaultTitle(context));
+
+        List<DiscoveredEndpoint> endpoints = new EndpointDiscovery(context)
+                .discover().stream()
+                        .filter(endpoint ->
+                                !options.excludes(endpoint.endpoint().path()))
+                        .toList();
         SyntheticRequestFactory requests = new SyntheticRequestFactory(context);
         HttpLayerAnalyzer http = new HttpLayerAnalyzer(context);
         MethodLayerAnalyzer method = new MethodLayerAnalyzer(context);
 
-        List<Subject> subjects = subjects(http, method, handlers(endpoints));
+        List<Subject> subjects = subjects(http, method, handlers(endpoints), options.extraAuthorities());
 
         List<AccessRow> rows = new ArrayList<>(endpoints.size());
         for (DiscoveredEndpoint endpoint : endpoints) {
@@ -102,10 +110,19 @@ public final class AuthzAnalyzer {
         return handlers;
     }
 
+    private static String defaultTitle(ApplicationContext context) {
+        String name = context.getEnvironment().getProperty("spring.application.name");
+        return name == null || name.isBlank() ? DEFAULT_TITLE : name.strip();
+    }
+
     private static List<Subject> subjects(
-            HttpLayerAnalyzer http, MethodLayerAnalyzer method, Collection<HandlerMethod> handlers) {
+            HttpLayerAnalyzer http,
+            MethodLayerAnalyzer method,
+            Collection<HandlerMethod> handlers,
+            Set<String> extraAuthorities) {
         Set<String> authorities = new TreeSet<>(http.referencedAuthorities());
         authorities.addAll(method.referencedAuthorities(handlers));
+        authorities.addAll(extraAuthorities);
         Set<Subject> subjects = new LinkedHashSet<>();
         subjects.add(Subject.anonymous());
         subjects.add(Subject.authenticated());
