@@ -16,7 +16,8 @@ import java.util.Objects;
  * <ul>
  *   <li><b>AZ001</b> (warning): a write ({@code HttpMethod#isWrite}) on a path with a variable ({@code {id}}), allowed
  *       for certain ({@code ✓}) to {@code auth} or to an authority that is not trusted, in a row with no {@code ?} cell
- *       (a {@code ?} means some rule looks at arguments or identity). Trusted-only rows are not reported.
+ *       (a {@code ?} means some rule looks at arguments or identity). Trusted-only rows are not reported. Rows where
+ *       AZ002 fires are never reported as AZ001: if anonymous can write, a role check is not the problem.
  *   <li><b>AZ002</b> (error): a write allowed for certain to {@code anon}.
  *   <li><b>AZ003</b> (info): a write where the HTTP layer alone allows every subject and method security decides.
  * </ul>
@@ -40,7 +41,8 @@ public final class WriteAccessRules implements FindingRule {
             if (WriteVerdicts.anonymousAllowed(row)) {
                 findings.add(factory.anonymousWrite());
             }
-            if (row.endpoint().path().contains("{") && !WriteVerdicts.hasConditional(row)) {
+            boolean anonymousWrite = WriteVerdicts.anonymousAllowed(row);
+            if (!anonymousWrite && row.endpoint().path().contains("{") && !WriteVerdicts.hasConditional(row)) {
                 List<Subject> subjects = WriteVerdicts.untrustedAllowed(row, options);
                 if (!subjects.isEmpty()) {
                     findings.add(factory.objectLevel(subjects));

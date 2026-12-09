@@ -200,9 +200,9 @@ class WriteAccessRulesTest {
     }
 
     @Test
-    void anonymousWriteWithVariableIsReportedByBothAz001AndAz002() {
+    void anonymousWriteWithVariableIsReportedOnlyAsAz002() {
         assertThat(keys(run(row(HttpMethod.DELETE, "/p/{id}", Y, Y, Y, Y))))
-                .containsExactlyInAnyOrder("AZ001 DELETE /p/{id}", "AZ002 DELETE /p/{id}");
+                .containsExactly("AZ002 DELETE /p/{id}");
     }
 
     // AZ003
