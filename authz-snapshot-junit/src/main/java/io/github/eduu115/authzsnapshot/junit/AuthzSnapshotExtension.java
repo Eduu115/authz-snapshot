@@ -8,6 +8,10 @@ import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.BootstrapWith;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.ContextHierarchy;
+import org.springframework.test.context.TestContextAnnotationUtils;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 /**
@@ -61,16 +65,28 @@ public final class AuthzSnapshotExtension implements ParameterResolver {
     }
 
     private static ApplicationContext applicationContext(ExtensionContext extensionContext) {
+        Class<?> testClass = extensionContext.getRequiredTestClass();
+        // Without this check Spring would happily build an empty default context for a plain class.
+        if (!isSpringTest(testClass)) {
+            throw new ParameterResolutionException(noContextMessage(testClass, null));
+        }
         try {
             return SpringExtension.getApplicationContext(extensionContext);
         } catch (RuntimeException e) {
-            throw new ParameterResolutionException(
-                    "@AuthzSnapshot needs a Spring application context, but "
-                            + extensionContext.getRequiredTestClass().getName()
-                            + " did not provide one. Annotate the test class with @SpringBootTest or"
-                            + " @WebMvcTest (importing the security configuration), or use @AuthzSnapshotTest."
-                            + " Cause: " + e.getMessage(),
-                    e);
+            throw new ParameterResolutionException(noContextMessage(testClass, e), e);
         }
+    }
+
+    private static boolean isSpringTest(Class<?> testClass) {
+        return TestContextAnnotationUtils.hasAnnotation(testClass, ContextConfiguration.class)
+                || TestContextAnnotationUtils.hasAnnotation(testClass, ContextHierarchy.class)
+                || TestContextAnnotationUtils.hasAnnotation(testClass, BootstrapWith.class);
+    }
+
+    private static String noContextMessage(Class<?> testClass, RuntimeException cause) {
+        return "@AuthzSnapshot needs a Spring application context, but " + testClass.getName()
+                + " did not provide one. Annotate the test class with @SpringBootTest or @WebMvcTest (importing the"
+                + " security configuration), or use @AuthzSnapshotTest."
+                + (cause == null ? "" : " Cause: " + cause.getMessage());
     }
 }
