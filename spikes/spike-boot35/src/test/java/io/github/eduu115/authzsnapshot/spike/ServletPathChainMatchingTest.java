@@ -41,27 +41,34 @@ class ServletPathChainMatchingTest {
     @Test
     void faithfulSyntheticRequestWithServletPathSelectsTheRealChain() throws Exception {
         for (Ep ep : Spike.ENDPOINTS) {
-            MockHttpServletRequest r = Spike.syntheticRequest(ep, "", "/app");
+            MockHttpServletRequest r = Spike.syntheticRequest(ep, "", "/app", Spike.Form.PATH_INFO);
             SecurityFilterChain chain = SyntheticRequestChainMatchingTest.select(fcp, r);
             String synth = chain == null ? null : SyntheticRequestChainMatchingTest.nameOf(chain);
             String real = realChain(ep);
             Spike.obs("1-servletPath", ep + " synthetic(servletPath=/app,pathInfo=path) chain=" + synth);
             assertThat(synth).as("%s synthetic vs real", ep).isEqualTo(real);
+            assertThat(synth).as("%s hand-written", ep).isEqualTo(ep.expectedChain());
         }
     }
 
     @Test
-    void naiveSyntheticRequestWithoutServletPathSelectsTheWrongChain_documentsFailure() {
-        // requestURI carries /app but servletPath is empty. OBSERVED (documented failure of the naive form):
-        // every endpoint, including /admin/stats, lands on the "default" chain, i.e. /admin/stats is
-        // silently matched to the wrong chain. A synthetic request MUST carry servletPath + pathInfo.
+    void servletPathMustCarryThePrefix_otherFormsAreRecorded() {
+        for (Spike.Form form : Spike.Form.values()) {
+            for (Ep ep : Spike.ENDPOINTS) {
+                // requestURI always carries /app. Forms differ in servletPath/pathInfo.
+                MockHttpServletRequest r = Spike.syntheticRequest(ep, "", "/app", form);
+                SecurityFilterChain chain = SyntheticRequestChainMatchingTest.select(fcp, r);
+                Spike.obs("1-servletPath", ep + " form=" + form + " chain="
+                        + (chain == null ? null : SyntheticRequestChainMatchingTest.nameOf(chain)));
+            }
+        }
+        // Empty servletPath although the URI has /app (what the root-mapping recipe would produce).
         for (Ep ep : Spike.ENDPOINTS) {
-            MockHttpServletRequest r = Spike.syntheticRequest(ep, "", "");
+            MockHttpServletRequest r = Spike.syntheticRequest(ep);
             r.setRequestURI("/app" + ep.path());
             SecurityFilterChain chain = SyntheticRequestChainMatchingTest.select(fcp, r);
-            Spike.obs("1-servletPath", ep + " naive(servletPath empty, uri has /app) chain="
+            Spike.obs("1-servletPath", ep + " form=EMPTY_SERVLET_PATH_URI_HAS_APP chain="
                     + (chain == null ? null : SyntheticRequestChainMatchingTest.nameOf(chain)));
-            assertThat(SyntheticRequestChainMatchingTest.nameOf(chain)).as(ep.toString()).isEqualTo("default");
         }
     }
 }

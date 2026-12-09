@@ -61,17 +61,45 @@ final class Spike {
         }
     }
 
-    static MockHttpServletRequest syntheticRequest(Ep ep) {
-        return syntheticRequest(ep, "", "");
+    /**
+     * How a synthetic request spells its path. Real containers differ: Tomcat with the dispatcher servlet mapped
+     * to "/" reports servletPath=fullPath and pathInfo=null; with a prefix mapping ("/app/*") it reports
+     * servletPath="/app" and pathInfo=path; MockMvc reports servletPath="" and pathInfo=path.
+     */
+    enum Form {
+        /** servletPath = configured prefix (possibly ""), pathInfo = path. What MockMvc does. */
+        PATH_INFO,
+        /** servletPath = prefix + path, pathInfo = null. What Tomcat does for a "/" mapping. */
+        FULL_SERVLET_PATH,
+        /** servletPath = prefix (possibly ""), pathInfo = null. Naive form: only requestURI carries the path. */
+        NO_PATH_INFO
     }
 
-    /** Synthetic request. With a servletPath, requestURI = contextPath + servletPath + path and pathInfo = path. */
+    static MockHttpServletRequest syntheticRequest(Ep ep) {
+        return syntheticRequest(ep, "", "", Form.PATH_INFO);
+    }
+
     static MockHttpServletRequest syntheticRequest(Ep ep, String contextPath, String servletPath) {
-        MockHttpServletRequest r = new MockHttpServletRequest(ep.method(), contextPath + servletPath + ep.path());
+        return syntheticRequest(ep, contextPath, servletPath, Form.PATH_INFO);
+    }
+
+    /** Synthetic request; requestURI is always contextPath + servletPrefix + path, dispatcher REQUEST. */
+    static MockHttpServletRequest syntheticRequest(Ep ep, String contextPath, String servletPrefix, Form form) {
+        MockHttpServletRequest r = new MockHttpServletRequest(ep.method(), contextPath + servletPrefix + ep.path());
         r.setContextPath(contextPath);
-        r.setServletPath(servletPath);
-        if (!servletPath.isEmpty()) {
-            r.setPathInfo(ep.path());
+        switch (form) {
+            case PATH_INFO -> {
+                r.setServletPath(servletPrefix);
+                r.setPathInfo(ep.path());
+            }
+            case FULL_SERVLET_PATH -> {
+                r.setServletPath(servletPrefix + ep.path());
+                r.setPathInfo(null);
+            }
+            case NO_PATH_INFO -> {
+                r.setServletPath(servletPrefix);
+                r.setPathInfo(null);
+            }
         }
         r.setDispatcherType(jakarta.servlet.DispatcherType.REQUEST);
         return r;
