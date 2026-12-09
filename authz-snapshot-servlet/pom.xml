@@ -14,6 +14,11 @@
   <name>authz-snapshot-servlet</name>
   <description>Spring Security servlet/MVC endpoint discovery and authorization evaluation.</description>
 
+  <properties>
+    <!-- Servlet 6.1 is a superset of 6.0: it compiles for Framework 6.2 and 7.x alike. -->
+    <jakarta-servlet.version>6.1.0</jakarta-servlet.version>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>
@@ -38,6 +43,23 @@
       <groupId>org.springframework</groupId>
       <artifactId>spring-webmvc</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <!-- Synthetic requests are MockHttpServletRequest: the library only runs inside the user's tests. -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-test</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <version>${jakarta-servlet.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>
