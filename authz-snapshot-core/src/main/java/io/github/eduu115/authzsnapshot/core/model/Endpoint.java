@@ -48,6 +48,24 @@ public record Endpoint(HttpMethod method, String path, String conditions, String
         return method + " " + path + (conditions.isEmpty() ? "" : " [" + conditions + "]");
     }
 
+    /**
+     * Equality ignores {@link #source()}: where an endpoint was discovered is metadata, not identity, and it is not
+     * stored in snapshot files. A matrix read back from a snapshot therefore equals the matrix that was written.
+     */
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Endpoint other
+                && method == other.method
+                && path.equals(other.path)
+                && conditions.equals(other.conditions)
+                && handler.equals(other.handler);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(method, path, conditions, handler);
+    }
+
     @Override
     public int compareTo(Endpoint other) {
         return ORDER.compare(this, other);
