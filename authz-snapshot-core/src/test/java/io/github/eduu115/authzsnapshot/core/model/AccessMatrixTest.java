@@ -119,6 +119,45 @@ class AccessMatrixTest {
         assertThat(global.baselineKey()).isEqualTo("AZ004");
     }
 
+    @Test
+    void subjectColumnNamesMustBeUniqueAcrossKinds() {
+        assertThatThrownBy(() -> new AccessMatrix(
+                        "demo", List.of(Subject.authority("ops"), Subject.custom("ops")), List.of(), List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'ops'");
+    }
+
+    @Test
+    void endpointEqualityIgnoresWhereItWasDiscovered() {
+        Endpoint mvc = new Endpoint(GET, "/actuator/health", "", "actuator:health", EndpointSource.MVC);
+        Endpoint actuator = new Endpoint(GET, "/actuator/health", "", "actuator:health", EndpointSource.ACTUATOR);
+        Endpoint otherHandler = new Endpoint(GET, "/actuator/health", "", "Other#m", EndpointSource.ACTUATOR);
+
+        assertThat(mvc).isEqualTo(actuator).hasSameHashCodeAs(actuator);
+        assertThat(actuator).isNotEqualTo(otherHandler);
+    }
+
+    @Test
+    void findingsAboutATargetHaveTheirOwnBaselineKey() {
+        Finding deadRule = Finding.aboutTarget("AZ005", Severity.WARNING, "c3#8 /api/typo/**", "dead", "fix", null);
+        Finding otherDeadRule = Finding.aboutTarget("AZ005", Severity.WARNING, "c3#9 /api/x/**", "dead", "fix", null);
+
+        assertThat(deadRule.baselineKey()).isEqualTo("AZ005 c3#8 /api/typo/**");
+        assertThat(deadRule.baselineKey()).isNotEqualTo(otherDeadRule.baselineKey());
+        assertThat(deadRule.subjectLabel()).isEqualTo("c3#8 /api/typo/**");
+        assertThat(new Finding("AZ004", Severity.ERROR, null, "m", "f", null).subjectLabel())
+                .isEqualTo("application");
+    }
+
+    @Test
+    void aFindingCannotBeAboutAnEndpointAndATargetAtOnce() {
+        Endpoint endpoint = Endpoint.mvc(GET, "/a", "A#a");
+        assertThatThrownBy(() -> new Finding("AZ001", Severity.WARNING, endpoint, "t", "m", "f", null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Finding.aboutTarget("AZ005", Severity.WARNING, "two\nlines", "m", "f", null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     private static AccessRow row(HttpMethod method, String path, Verdict verdict) {
         return AccessRow.of(
                 Endpoint.mvc(method, path, "Handler#m"),
