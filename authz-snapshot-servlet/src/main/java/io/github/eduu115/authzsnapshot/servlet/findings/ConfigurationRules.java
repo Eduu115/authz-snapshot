@@ -1,8 +1,23 @@
 package io.github.eduu115.authzsnapshot.servlet.findings;
 
+import io.github.eduu115.authzsnapshot.core.model.AccessRow;
+import io.github.eduu115.authzsnapshot.core.model.EndpointSource;
 import io.github.eduu115.authzsnapshot.core.model.Finding;
+import io.github.eduu115.authzsnapshot.core.model.SourceLocation;
+import io.github.eduu115.authzsnapshot.core.model.Subject;
+import io.github.eduu115.authzsnapshot.core.model.Verdict;
+import io.github.eduu115.authzsnapshot.core.report.RuleCatalog;
+import io.github.eduu115.authzsnapshot.core.report.RuleDescriptor;
 import io.github.eduu115.authzsnapshot.servlet.AnalysisResult;
+import io.github.eduu115.authzsnapshot.servlet.RowFacts;
+import io.github.eduu115.authzsnapshot.servlet.http.HttpRule;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * AZ004 to AZ007: how security is configured.
@@ -18,11 +33,128 @@ import java.util.List;
  *       or {@code auth}.
  *   <li><b>AZ007</b> (warning): a row with no security chain ({@code web.ignoring()} or no chain matches).
  * </ul>
+ *
+ * <p>Endpoint findings carry the handler's {@link SourceLocation}, except AZ006: actuator handlers are Spring Boot
+ * classes, so there is no application source to annotate.
  */
 public final class ConfigurationRules implements FindingRule {
 
+    private static final Set<String> SENSITIVE_ACTUATORS = Set.of(
+            "env",
+            "heapdump",
+            "threaddump",
+            "beans",
+            "configprops",
+            "loggers",
+            "mappings",
+            "shutdown",
+            "httpexchanges",
+            "sessions",
+            "caches",
+            "scheduledtasks",
+            "conditions");
+
+    private static final String ACTUATOR_PREFIX = "actuator:";
+    private static final String ANY_REQUEST = "any request";
+    private static final int EXAMPLES = 3;
+
     @Override
     public List<Finding> apply(AnalysisResult result, FindingsOptions options) {
-        throw new UnsupportedOperationException("ConfigurationRules is not implemented yet");
+        Objects.requireNonNull(result, "result");
+        List<Finding> findings = new ArrayList<>();
+        methodSecurityNotEnabled(result).ifPresent(findings::add);
+        findings.addAll(deadRules(result));
+        List<AccessRow> rows = result.matrix().rows();
+        for (int i = 0; i < rows.size(); i++) {
+            AccessRow row = rows.get(i);
+            RowFacts facts = result.facts().get(i);
+            sensitiveActuator(row).ifPresent(findings::add);
+            noFilterChain(row, facts).ifPresent(findings::add);
+        }
+        return List.copyOf(findings);
+    }
+
+    private static Optional<Finding> methodSecurityNotEnabled(AnalysisResult result) {
+        if (result.methodSecurityEnabled()) {
+            return Optional.empty();
+        }
+        Set<String> handlers = new TreeSet<>();
+        for (RowFacts facts : result.facts()) {
+            if (facts.hasSecurityAnnotations()) {
+                handlers.add(facts.endpoint().handler());
+            }
+        }
+        if (handlers.isEmpty()) {
+            return Optional.empty();
+        }
+        RuleDescriptor rule = rule("AZ004");
+        List<String> examples = handlers.stream().limit(EXAMPLES).toList();
+        String more = handlers.size() > examples.size() ? ", and " + (handlers.size() - examples.size()) + " more" : "";
+        String message = rule.shortDescription() + " " + handlers.size() + " handler"
+                + (handlers.size() == 1 ? "" : "s") + " affected, for example " + String.join(", ", examples) + more
+                + ".";
+        return Optional.of(new Finding("AZ004", rule.defaultSeverity(), null, message, rule.help(), null));
+    }
+
+    private static List<Finding> deadRules(AnalysisResult result) {
+        Set<String> deciding = new HashSet<>();
+        result.facts().forEach(facts -> deciding.addAll(facts.decidingRules()));
+        RuleDescriptor rule = rule("AZ005");
+        List<Finding> findings = new ArrayList<>();
+        for (HttpRule httpRule : result.rules()) {
+            if (httpRule.matcher().equals(ANY_REQUEST) || deciding.contains(httpRule.label())) {
+                continue;
+            }
+            String matcher = httpRule.matcher().replaceAll("\\s+", " ").strip();
+            String target = httpRule.label() + " " + matcher;
+            String message = rule.shortDescription() + " Rule " + target + " (" + httpRule.description()
+                    + ") decides no endpoint.";
+            findings.add(Finding.aboutTarget("AZ005", rule.defaultSeverity(), target, message, rule.help(), null));
+        }
+        return findings;
+    }
+
+    private static Optional<Finding> sensitiveActuator(AccessRow row) {
+        String handler = row.endpoint().handler();
+        if (!handler.startsWith(ACTUATOR_PREFIX)
+                || !SENSITIVE_ACTUATORS.contains(handler.substring(ACTUATOR_PREFIX.length()))) {
+            return Optional.empty();
+        }
+        boolean anon = row.verdicts().get(Subject.anonymous()) == Verdict.ALLOW;
+        boolean auth = row.verdicts().get(Subject.authenticated()) == Verdict.ALLOW;
+        if (!anon && !auth) {
+            return Optional.empty();
+        }
+        RuleDescriptor rule = rule("AZ006");
+        String who = anon ? "anonymous callers" : "any authenticated user";
+        String message = rule.shortDescription() + " The endpoint '" + handler.substring(ACTUATOR_PREFIX.length())
+                + "' is allowed to " + who + ".";
+        // Actuator handlers are Spring Boot classes, not application code: SARIF cannot annotate them.
+        return Optional.of(new Finding("AZ006", rule.defaultSeverity(), row.endpoint(), message, rule.help(), null));
+    }
+
+    private static Optional<Finding> noFilterChain(AccessRow row, RowFacts facts) {
+        if (facts.httpSecured()) {
+            return Optional.empty();
+        }
+        RuleDescriptor rule = rule("AZ007");
+        return Optional.of(new Finding(
+                "AZ007",
+                rule.defaultSeverity(),
+                row.endpoint(),
+                rule.shortDescription(),
+                rule.help(),
+                location(row, facts)));
+    }
+
+    private static SourceLocation location(AccessRow row, RowFacts facts) {
+        if (facts.handlerMethod() == null || row.endpoint().source() == EndpointSource.ACTUATOR) {
+            return null;
+        }
+        return SourceLocations.of(facts.handlerMethod());
+    }
+
+    private static RuleDescriptor rule(String id) {
+        return RuleCatalog.standard().find(id).orElseThrow();
     }
 }

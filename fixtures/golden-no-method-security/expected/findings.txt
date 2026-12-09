@@ -1,0 +1,3 @@
+# Expected findings for the companion fixture without method security: one per line, "<baseline key> <SEVERITY>", sorted.
+# Two handlers carry @PreAuthorize or @Secured and nothing enables method security, so Spring ignores them (AZ004).
+AZ004 ERROR
