@@ -1,0 +1,61 @@
+package io.github.eduu115.authzsnapshot.junit;
+
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Inherited;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+/**
+ * Registers the authz-snapshot extension on a Spring test class (design §6 and §8). The class must already start a
+ * Spring context ({@code @SpringBootTest}, {@code @WebMvcTest} with the security configuration imported, or any
+ * {@code SpringExtension} test). Test methods then take an {@link AuthzReport} parameter:
+ *
+ * <pre>{@code
+ * @SpringBootTest
+ * @AuthzSnapshot
+ * class AccessControlTest {
+ *     @Test
+ *     void accessMatrixIsReviewed(AuthzReport report) {
+ *         report.assertMatchesSnapshot();
+ *     }
+ * }
+ * }</pre>
+ *
+ * <p>Attributes override {@code authz-snapshot.properties} at the root of the test classpath, which overrides the
+ * defaults. The extension reads this annotation with Spring's {@code MergedAnnotations}, so other annotations can carry
+ * it as a meta-annotation and alias its attributes with {@code @AliasFor}.
+ *
+ * <p>Snapshot flow:
+ *
+ * <ul>
+ *   <li>{@code -Dauthz.update=true}: the snapshot is (re)written and the assertion passes.
+ *   <li>On CI ({@code CI=true} in the environment): a missing or different snapshot fails, with a readable semantic diff
+ *       in the message.
+ *   <li>Locally: a missing snapshot is created and the assertion passes with a warning; a different one fails like on
+ *       CI.
+ *   <li>The comparison is on the model, not the text, so a new tool version that only reformats the file does not
+ *       break the build.
+ * </ul>
+ */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Documented
+@Inherited
+@ExtendWith(AuthzSnapshotExtension.class)
+public @interface AuthzSnapshot {
+
+    /** Snapshot file, relative to the working directory of the test run (the module directory under Maven). */
+    String snapshot() default "";
+
+    /** Snapshot title; empty means {@code spring.application.name}, or {@code application}. */
+    String title() default "";
+
+    /** Authorities to add as columns even if no rule names them, in full ({@code ROLE_AUDITOR}). */
+    String[] extraAuthorities() default {};
+
+    /** Ant-style patterns of endpoint mappings to leave out of the snapshot ({@code /actuator/**}). */
+    String[] excludePaths() default {};
+}
