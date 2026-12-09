@@ -14,6 +14,11 @@
   <name>authz-snapshot-junit</name>
   <description>JUnit Jupiter extension that checks the authorization snapshot.</description>
 
+  <properties>
+    <!-- Same Servlet API as the servlet module. -->
+    <jakarta-servlet.version>6.1.0</jakarta-servlet.version>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>
@@ -28,6 +33,34 @@
       <groupId>org.springframework</groupId>
       <artifactId>spring-test</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <!-- ApplicationContext: spring-test does not bring it. -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-context</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- The servlet module marks these provided, so they are not transitive: the tests need them to start an app. -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-config</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-web</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-webmvc</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <version>${jakarta-servlet.version}</version>
+      <scope>test</scope>
     </dependency>
     <!-- Runs Jupiter tests from inside a test, to check what the extension reports and when it fails. -->
     <dependency>
