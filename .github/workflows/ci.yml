@@ -33,8 +33,13 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
           cache: maven
+      - name: Cache the Maven distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('**/.mvn/wrapper/maven-wrapper.properties') }}
       - name: Download Maven (retried, the mirror fails now and then)
-        run: for i in 1 2 3 4 5; do ./mvnw -B -q --version && exit 0; sleep 15; done; exit 1
+        run: for i in 1 2 3 4 5 6; do ./mvnw -B -q --version && exit 0; sleep $((i * 20)); done; exit 1
       - name: Build and verify
         run: >
           ./mvnw -B verify
@@ -57,8 +62,13 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: maven
+      - name: Cache the Maven distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('**/.mvn/wrapper/maven-wrapper.properties') }}
       - name: Download Maven (retried, the mirror fails now and then)
-        run: for i in 1 2 3 4 5; do ./mvnw -B -q --version && exit 0; sleep 15; done; exit 1
+        run: for i in 1 2 3 4 5 6; do ./mvnw -B -q --version && exit 0; sleep $((i * 20)); done; exit 1
       - name: Install the library
         run: ./mvnw -B install -DskipTests
       - name: Oracle and discovery tests
