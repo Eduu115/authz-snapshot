@@ -66,6 +66,18 @@ public @interface AuthzSnapshotTest {
     @AliasFor(annotation = AuthzSnapshot.class, attribute = "excludePaths")
     String[] excludePaths() default {};
 
+    /** See {@link AuthzSnapshot#baseline()}. */
+    @AliasFor(annotation = AuthzSnapshot.class, attribute = "baseline")
+    String baseline() default "";
+
+    /** See {@link AuthzSnapshot#trustedAuthorities()}. */
+    @AliasFor(annotation = AuthzSnapshot.class, attribute = "trustedAuthorities")
+    String[] trustedAuthorities() default {};
+
+    /** See {@link AuthzSnapshot#reportDir()}. */
+    @AliasFor(annotation = AuthzSnapshot.class, attribute = "reportDir")
+    String reportDir() default "";
+
     /** The application class, when Spring Boot cannot find the {@code @SpringBootApplication} class by itself. */
     @AliasFor(annotation = SpringBootTest.class, attribute = "classes")
     Class<?>[] classes() default {};

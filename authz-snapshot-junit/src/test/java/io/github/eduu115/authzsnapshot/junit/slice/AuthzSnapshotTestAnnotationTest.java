@@ -16,6 +16,9 @@ class AuthzSnapshotTestAnnotationTest {
             title = "orders",
             extraAuthorities = "ROLE_AUDITOR",
             excludePaths = "/actuator/**",
+            baseline = "base.json",
+            trustedAuthorities = "ROLE_OPS",
+            reportDir = "target/reports",
             classes = AuthzSnapshotTestAnnotationTest.class,
             properties = "app.jwt.secret=x",
             noMock = Runnable.class,
@@ -41,6 +44,9 @@ class AuthzSnapshotTestAnnotationTest {
         assertThat(snapshot.title()).isEqualTo("orders");
         assertThat(snapshot.extraAuthorities()).containsExactly("ROLE_AUDITOR");
         assertThat(snapshot.excludePaths()).containsExactly("/actuator/**");
+        assertThat(snapshot.baseline()).isEqualTo("base.json");
+        assertThat(snapshot.trustedAuthorities()).containsExactly("ROLE_OPS");
+        assertThat(snapshot.reportDir()).isEqualTo("target/reports");
     }
 
     @Test
