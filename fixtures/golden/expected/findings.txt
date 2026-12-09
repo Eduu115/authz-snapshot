@@ -1,0 +1,11 @@
+# Expected findings for the golden app: one per line, "<baseline key> <SEVERITY>", sorted.
+# AZ004 is covered by a separate fixture without method security (see SPEC.md).
+AZ001 PUT /api/items/{id} WARNING
+AZ002 POST /public/feedback ERROR
+AZ003 DELETE /api/items/{id} INFO
+AZ003 PATCH /api/items/{id}/publish INFO
+AZ003 POST /api/items INFO
+AZ003 PUT /api/items/{id} INFO
+AZ005 c3#8 /api/typo/** WARNING
+AZ006 GET /actuator/beans ERROR
+AZ007 GET /ignored/ping WARNING
