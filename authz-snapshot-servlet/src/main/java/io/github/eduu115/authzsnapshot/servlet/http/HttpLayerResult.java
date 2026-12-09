@@ -3,6 +3,7 @@ package io.github.eduu115.authzsnapshot.servlet.http;
 import io.github.eduu115.authzsnapshot.core.model.Subject;
 import io.github.eduu115.authzsnapshot.core.model.Verdict;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.SortedMap;
@@ -18,9 +19,13 @@ import java.util.TreeMap;
  * @param explanation the {@code http ...} part of the Why column, for example {@code http c3#5 authenticated} or
  *     {@code http c1 no filters (web.ignoring)}.
  * @param secured {@code false} when no chain matches or the matching chain has no filters ({@code web.ignoring()}).
- *     This feeds AZ007 later.
+ *     This feeds AZ007.
+ * @param decidingRules labels ({@code c3#5}) of the rules that decided the request, one per
+ *     {@code AuthorizationFilter} whose rule could be read. Empty when no rule decided (no chain, no filters, no rule
+ *     matches, unreadable rules). A rule that never decides any endpoint is dead (AZ005).
  */
-public record HttpLayerResult(SortedMap<Subject, Verdict> verdicts, String explanation, boolean secured) {
+public record HttpLayerResult(
+        SortedMap<Subject, Verdict> verdicts, String explanation, boolean secured, List<String> decidingRules) {
 
     public HttpLayerResult {
         Objects.requireNonNull(verdicts, "verdicts");
@@ -29,9 +34,15 @@ public record HttpLayerResult(SortedMap<Subject, Verdict> verdicts, String expla
             throw new IllegalArgumentException("HTTP explanation must start with 'http ': " + explanation);
         }
         verdicts = Collections.unmodifiableSortedMap(new TreeMap<>(verdicts));
+        decidingRules = List.copyOf(Objects.requireNonNull(decidingRules, "decidingRules"));
     }
 
     public static HttpLayerResult of(Map<Subject, Verdict> verdicts, String explanation, boolean secured) {
-        return new HttpLayerResult(new TreeMap<>(verdicts), explanation, secured);
+        return of(verdicts, explanation, secured, List.of());
+    }
+
+    public static HttpLayerResult of(
+            Map<Subject, Verdict> verdicts, String explanation, boolean secured, List<String> decidingRules) {
+        return new HttpLayerResult(new TreeMap<>(verdicts), explanation, secured, decidingRules);
     }
 }

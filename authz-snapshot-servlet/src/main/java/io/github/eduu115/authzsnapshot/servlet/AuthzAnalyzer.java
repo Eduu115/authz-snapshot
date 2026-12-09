@@ -84,10 +84,14 @@ public final class AuthzAnalyzer {
 
         List<Subject> subjects = subjects(http, method, handlers(endpoints), options.extraAuthorities());
 
-        List<AccessRow> rows = new ArrayList<>(endpoints.size());
+        List<Built> built = new ArrayList<>(endpoints.size());
         for (DiscoveredEndpoint endpoint : endpoints) {
-            rows.add(row(endpoint, subjects, requests, http, method));
+            built.add(row(endpoint, subjects, requests, http, method));
         }
+        // The matrix sorts its rows; facts follow the same order.
+        built.sort((a, b) -> a.row().endpoint().compareTo(b.row().endpoint()));
+        List<AccessRow> rows = built.stream().map(Built::row).toList();
+        List<RowFacts> facts = built.stream().map(Built::facts).toList();
 
         List<String> notes = new ArrayList<>();
         List<String> customFilters = http.customFilters();
@@ -101,7 +105,7 @@ public final class AuthzAnalyzer {
         }
 
         AccessMatrix matrix = new AccessMatrix(title, subjects, notes, rows);
-        return new AnalysisResult(matrix, http.rules(), method.methodSecurityEnabled(), http.warnings());
+        return new AnalysisResult(matrix, http.rules(), method.methodSecurityEnabled(), http.warnings(), facts);
     }
 
     private static List<HandlerMethod> handlers(List<DiscoveredEndpoint> endpoints) {
@@ -130,20 +134,28 @@ public final class AuthzAnalyzer {
         return List.copyOf(subjects);
     }
 
-    private static AccessRow row(
+    private record Built(AccessRow row, RowFacts facts) {}
+
+    private static Built row(
             DiscoveredEndpoint endpoint,
             List<Subject> subjects,
             SyntheticRequestFactory requests,
             HttpLayerAnalyzer http,
             MethodLayerAnalyzer method) {
+        HandlerMethod handler = endpoint.handlerMethod();
+        boolean annotated = handler != null && method.hasSecurityAnnotations(handler);
         Optional<String> review = endpoint.reviewReasonIfAny();
         if (review.isPresent()) {
-            return AccessRow.of(endpoint.endpoint(), uniform(subjects, Verdict.REVIEW), "review: " + review.get());
+            AccessRow row =
+                    AccessRow.of(endpoint.endpoint(), uniform(subjects, Verdict.REVIEW), "review: " + review.get());
+            RowFacts facts = new RowFacts(
+                    endpoint.endpoint(), handler, true, new TreeMap<>(), Optional.empty(), annotated, List.of());
+            return new Built(row, facts);
         }
 
         HttpLayerResult httpResult = http.evaluate(requests.create(endpoint), subjects);
         Optional<MethodLayerResult> methodResult =
-                endpoint.handlerMethodIfAny().flatMap(handler -> method.evaluate(handler, subjects));
+                endpoint.handlerMethodIfAny().flatMap(h -> method.evaluate(h, subjects));
 
         Map<Subject, Verdict> cells = new TreeMap<>();
         for (Subject subject : subjects) {
@@ -157,7 +169,15 @@ public final class AuthzAnalyzer {
                 + methodResult
                         .map(result -> WHY_SEPARATOR + result.explanation())
                         .orElse("");
-        return AccessRow.of(endpoint.endpoint(), cells, why);
+        RowFacts facts = new RowFacts(
+                endpoint.endpoint(),
+                handler,
+                httpResult.secured(),
+                httpResult.verdicts(),
+                methodResult.map(MethodLayerResult::verdicts),
+                annotated,
+                httpResult.decidingRules());
+        return new Built(AccessRow.of(endpoint.endpoint(), cells, why), facts);
     }
 
     private static Map<Subject, Verdict> uniform(List<Subject> subjects, Verdict verdict) {

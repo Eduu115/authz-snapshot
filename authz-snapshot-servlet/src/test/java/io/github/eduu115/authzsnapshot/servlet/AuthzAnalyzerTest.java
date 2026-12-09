@@ -172,6 +172,37 @@ class AuthzAnalyzerTest {
                 .isEqualTo(Verdict.ALLOW);
     }
 
+    @Test
+    void factsFollowTheRowsAndKeepEachLayerApart() {
+        AnalysisResult result = AuthzAnalyzer.analyze(context, "app");
+
+        assertThat(result.facts())
+                .extracting(f -> f.endpoint().key())
+                .containsExactlyElementsOf(result.matrix().rows().stream()
+                        .map(r -> r.endpoint().key())
+                        .toList());
+        RowFacts edit = result.facts().stream()
+                .filter(f -> f.endpoint().key().equals("POST /docs/{id}"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(edit.httpSecured()).isTrue();
+        assertThat(edit.decidingRules()).containsExactly("c1#3");
+        assertThat(edit.hasSecurityAnnotations()).isTrue();
+        assertThat(edit.httpVerdicts().get(ANON)).isEqualTo(Verdict.DENY);
+        assertThat(edit.httpVerdicts().get(ADMIN)).isEqualTo(Verdict.ALLOW);
+        assertThat(edit.methodVerdicts())
+                .hasValueSatisfying(v -> assertThat(v.get(ADMIN)).isEqualTo(Verdict.DENY));
+        assertThat(edit.httpAllowsEveryone()).isFalse();
+
+        RowFacts ping = result.facts().stream()
+                .filter(f -> f.endpoint().key().equals("GET /public/ping"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(ping.hasSecurityAnnotations()).isFalse();
+        assertThat(ping.methodVerdicts()).isEmpty();
+        assertThat(ping.httpAllowsEveryone()).isTrue();
+    }
+
     private static AccessRow row(AnalysisResult result, String key) {
         List<AccessRow> rows = result.matrix().rows().stream()
                 .filter(row -> row.endpoint().key().equals(key))
