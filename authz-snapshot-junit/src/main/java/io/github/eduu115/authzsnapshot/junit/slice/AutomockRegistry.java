@@ -11,6 +11,19 @@ public final class AutomockRegistry {
 
     private final Set<String> types = Collections.synchronizedSet(new LinkedHashSet<>());
 
+    private final Set<String> bound = Collections.synchronizedSet(new LinkedHashSet<>());
+
+    void recordBound(Class<?> type) {
+        bound.add(type.getName());
+    }
+
+    /** Names of the {@code @ConfigurationProperties} types that were bound for real instead of mocked. */
+    public Set<String> boundTypes() {
+        synchronized (bound) {
+            return new LinkedHashSet<>(bound);
+        }
+    }
+
     void record(Class<?> type) {
         types.add(type.getName());
     }

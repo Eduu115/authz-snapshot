@@ -83,6 +83,11 @@ final class AuthzSnapshotTestContextCustomizer implements ContextCustomizer {
 
     private static void logMocks(AutomockRegistry registry) {
         Set<String> types = registry.mockedTypes();
+        Set<String> bound = registry.boundTypes();
+        if (!bound.isEmpty() && LOG.isInfoEnabled()) {
+            LOG.info("authz-snapshot: @ConfigurationProperties types bound from the environment instead of mocked: "
+                    + String.join(", ", bound));
+        }
         if (!types.isEmpty() && LOG.isInfoEnabled()) {
             LOG.info("authz-snapshot: " + types.size()
                     + " dependencies are not part of the test slice and were replaced "

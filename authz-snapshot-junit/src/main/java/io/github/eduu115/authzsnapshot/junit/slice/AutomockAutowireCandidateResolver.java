@@ -12,13 +12,20 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.config.DependencyDescriptor;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.ContextAnnotationAutowireCandidateResolver;
 import org.springframework.core.ResolvableType;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.env.Environment;
 import org.springframework.lang.Nullable;
 import org.springframework.util.ClassUtils;
 
@@ -29,6 +36,7 @@ import org.springframework.util.ClassUtils;
  * beans to the standard algorithm. What Spring reports as missing becomes:
  *
  * <ul>
+ *   <li>for a {@code @ConfigurationProperties} type, a real instance bound from the environment;
  *   <li>a Mockito mock, registered as a singleton so that every other injection point of that type shares it;
  *   <li>an empty array, collection or map, when the wanted thing is a group of beans;
  *   <li>for {@code @Value("${missing}")}, a default of the wanted type.
@@ -39,6 +47,7 @@ import org.springframework.util.ClassUtils;
  */
 final class AutomockAutowireCandidateResolver extends ContextAnnotationAutowireCandidateResolver {
 
+    private static final Log LOG = LogFactory.getLog(AutomockAutowireCandidateResolver.class);
     private static final String UNSET_PLACEHOLDER = "authz-snapshot-unset-property-placeholder-value";
 
     private final Set<DependencyDescriptor> inFlight = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -132,19 +141,62 @@ final class AutomockAutowireCandidateResolver extends ContextAnnotationAutowireC
         if (Map.class.isAssignableFrom(type)) {
             return new LinkedHashMap<>();
         }
-        if (mockable(type) && !noMock.contains(type.getName())) {
+        if (noMock.contains(type.getName())) {
+            throw missing;
+        }
+        ConfigurationProperties properties =
+                AnnotatedElementUtils.findMergedAnnotation(type, ConfigurationProperties.class);
+        if (properties != null) {
+            Object bound = bind(type, properties);
+            if (bound != null) {
+                return bound;
+            }
+        }
+        if (mockable(type)) {
             return mockAndRegister(type);
         }
         throw missing;
     }
 
-    private Object mockAndRegister(Class<?> type) {
-        Object mock = Mockito.mock(type, Mockito.withSettings().name("authz-snapshot mock of " + type.getSimpleName()));
+    /**
+     * A {@code @ConfigurationProperties} type is created for real from the environment, so its getters return what the
+     * class declares as defaults (and what the test sets). A mock would answer {@code null} to everything. If binding
+     * fails, for example a constructor argument that has no value, the caller falls back to a mock.
+     */
+    @Nullable
+    private Object bind(Class<?> type, ConfigurationProperties properties) {
+        try {
+            Object bound = Binder.get(beanFactory.getBean(Environment.class))
+                    .bindOrCreate(properties.prefix(), Bindable.of(type));
+            registerSingleton(type, bound);
+            registry.recordBound(type);
+            return bound;
+        } catch (RuntimeException e) {
+            LOG.warn("authz-snapshot: cannot bind " + type.getName() + " (prefix '" + properties.prefix()
+                    + "') from the environment, using a mock instead: " + rootMessage(e));
+            return null;
+        }
+    }
+
+    private static String rootMessage(Throwable failure) {
+        Throwable root = failure;
+        while (root.getCause() != null) {
+            root = root.getCause();
+        }
+        return root.getMessage();
+    }
+
+    private void registerSingleton(Class<?> type, Object instance) {
         String name = "authzSnapshotMock." + type.getName();
         for (int i = 2; beanFactory.containsSingleton(name); i++) {
             name = "authzSnapshotMock." + type.getName() + "#" + i;
         }
-        beanFactory.registerSingleton(name, mock);
+        beanFactory.registerSingleton(name, instance);
+    }
+
+    private Object mockAndRegister(Class<?> type) {
+        Object mock = Mockito.mock(type, Mockito.withSettings().name("authz-snapshot mock of " + type.getSimpleName()));
+        registerSingleton(type, mock);
         registry.record(type);
         return mock;
     }

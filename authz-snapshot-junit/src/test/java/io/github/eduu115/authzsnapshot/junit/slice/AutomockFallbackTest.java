@@ -15,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -238,6 +239,94 @@ class AutomockFallbackTest {
         context.refresh();
         try (context) {
             assertThat(context.getBean(Values.class).number()).isZero();
+        }
+    }
+
+    @ConfigurationProperties("app.jwt")
+    static class JwtProperties {
+        private Duration expiry = Duration.ofHours(1);
+        private String secret;
+        private String issuer = "orders";
+
+        public Duration getExpiry() {
+            return expiry;
+        }
+
+        public void setExpiry(Duration expiry) {
+            this.expiry = expiry;
+        }
+
+        public String getSecret() {
+            return secret;
+        }
+
+        public void setSecret(String secret) {
+            this.secret = secret;
+        }
+
+        public String getIssuer() {
+            return issuer;
+        }
+
+        public void setIssuer(String issuer) {
+            this.issuer = issuer;
+        }
+    }
+
+    @ConfigurationProperties("app.broken")
+    static class BrokenProperties {
+        BrokenProperties() {
+            throw new IllegalStateException("cannot be created");
+        }
+
+        public String name() {
+            return "x";
+        }
+    }
+
+    @Configuration
+    static class UsesProperties {
+        @Bean
+        String token(JwtProperties properties) {
+            return properties.getIssuer();
+        }
+
+        @Bean
+        Integer other(BrokenProperties properties) {
+            return 1;
+        }
+    }
+
+    @Test
+    void configurationPropertiesAreBoundForRealWithTheirDefaultsAndTheEnvironment() {
+        System.setProperty("app.jwt.issuer", "from-env");
+        try (AnnotationConfigApplicationContext context = start(Set.of(), UsesProperties.class)) {
+            JwtProperties properties = context.getBean(JwtProperties.class);
+            assertThat(Mockito.mockingDetails(properties).isMock()).isFalse();
+            assertThat(properties.getExpiry())
+                    .as("the default the class declares")
+                    .isEqualTo(Duration.ofHours(1));
+            assertThat(properties.getSecret()).isNull();
+            assertThat(properties.getIssuer())
+                    .as("a value the environment sets")
+                    .isEqualTo("from-env");
+            assertThat(context.getBean(AutomockRegistry.class).boundTypes())
+                    .containsExactly(JwtProperties.class.getName());
+            assertThat(context.getBean(AutomockRegistry.class).mockedTypes())
+                    .doesNotContain(JwtProperties.class.getName());
+        } finally {
+            System.clearProperty("app.jwt.issuer");
+        }
+    }
+
+    @Test
+    void aPropertiesTypeThatCannotBeBoundFallsBackToAMock() {
+        try (AnnotationConfigApplicationContext context = start(Set.of(), UsesProperties.class)) {
+            assertThat(Mockito.mockingDetails(context.getBean(BrokenProperties.class))
+                            .isMock())
+                    .isTrue();
+            assertThat(context.getBean(AutomockRegistry.class).mockedTypes())
+                    .contains(BrokenProperties.class.getName());
         }
     }
 }
