@@ -201,8 +201,7 @@ class WriteAccessRulesTest {
 
     @Test
     void anonymousWriteWithVariableIsReportedOnlyAsAz002() {
-        assertThat(keys(run(row(HttpMethod.DELETE, "/p/{id}", Y, Y, Y, Y))))
-                .containsExactly("AZ002 DELETE /p/{id}");
+        assertThat(keys(run(row(HttpMethod.DELETE, "/p/{id}", Y, Y, Y, Y)))).containsExactly("AZ002 DELETE /p/{id}");
     }
 
     // AZ003
@@ -266,7 +265,7 @@ class WriteAccessRulesTest {
     void oneFindingPerRowAndId() {
         AccessRow row = row(HttpMethod.PUT, "/items/{id}", Y, Y, Y, Y);
         List<Finding> findings = rules.apply(withFacts(row, allow(), true), FindingsOptions.defaults());
-        assertThat(keys(findings)).doesNotHaveDuplicates().hasSize(3);
+        assertThat(keys(findings)).containsExactlyInAnyOrder("AZ002 PUT /items/{id}", "AZ003 PUT /items/{id}");
     }
 
     private static AnalysisResult withFacts(AccessRow row, TreeMap<Subject, Verdict> http, boolean methodRules) {
