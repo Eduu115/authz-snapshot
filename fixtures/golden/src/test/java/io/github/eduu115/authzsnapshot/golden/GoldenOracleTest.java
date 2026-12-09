@@ -100,7 +100,7 @@ class GoldenOracleTest {
 
     /** Performs the request and maps the status to a cell. Unexpected statuses fail with details. */
     private String observe(Row row, String subject) {
-        String path = row.path().replace("{id}", "1").replace("{*path}", "1");
+        String path = row.path().replace("{id}", "1").replace("/**", "/1");
         int status;
         try {
             status = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
@@ -125,12 +125,13 @@ class GoldenOracleTest {
 
     /**
      * Actuator endpoints are not controllers, so the sentinel does not apply: they really answer, after the
-     * security filter chain granted the request. The health sub-path row is requested with the path variable
-     * "1", an unknown health component, which the endpoint answers with 404 once security let it through. 401 and
+     * security filter chain granted the request. The health sub-path row ({@code /actuator/health/**}) is requested as
+     * {@code /actuator/health/1}, an unknown health component, which the endpoint answers with 404 once security let
+     * it through. 401 and
      * 403 can only come from security, so 404 there still proves that the HTTP layer granted.
      */
     private static boolean isActuatorOk(Row row, int status) {
-        return status == 200 || (status == 404 && row.path().contains("{*path}"));
+        return status == 200 || (status == 404 && row.path().endsWith("/**"));
     }
 
     private static RequestPostProcessor subject(String subject) {

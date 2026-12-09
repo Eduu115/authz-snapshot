@@ -12,7 +12,7 @@ Legend: ✓ allowed · ✗ denied · ? depends on arguments or identity · ! nee
 | GET | /actuator | actuator:links | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | http c3#4 hasAnyAuthority(ROLE_ADMIN) |
 | GET | /actuator/beans | actuator:beans | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | http c3#3 authenticated |
 | GET | /actuator/health | actuator:health | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c3#2 permitAll |
-| GET | /actuator/health/{*path} | actuator:health | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c3#2 permitAll |
+| GET | /actuator/health/** | actuator:health | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c3#2 permitAll |
 | GET | /admin/stats | AdminController#stats | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | http c2#1 hasAnyAuthority(ROLE_ADMIN) |
 | GET | /api/items | ItemController#list | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | http c3#5 authenticated |
 | POST | /api/items | ItemController#create | ✗ | ✗ | ✓ | ✗ | ✓ | ✗ | http c3#6 permitAll · @PreAuthorize(hasRole('TEACHER')) |

@@ -91,7 +91,8 @@ Every `✓` and `✗` in `expected/authz-snapshot.md` is checked against the rea
 from the M1 spikes (HTTP 299 = allowed, 401/403 = denied, controller bodies never run).
 
 Each subject is a request with exactly that authority, or with none for `auth`, and anonymous for `anon`. Path variables
-are `1`.
+and a trailing `/**` are sampled as `1`. Actuator endpoints are not controllers, so for them "allowed" means the real
+endpoint answered: 200, or 404 for `/actuator/health/**` sampled with an unknown component.
 
 `?` cells are not asserted, because their truth depends on arguments. `/actuator/**` rows are asserted like any other
 row. `/ignored/ping` has no security, so the sentinel answers 299 even for `anon`.
