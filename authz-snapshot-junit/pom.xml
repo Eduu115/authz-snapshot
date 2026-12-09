@@ -17,6 +17,9 @@
   <properties>
     <!-- Same Servlet API as the servlet module. -->
     <jakarta-servlet.version>6.1.0</jakarta-servlet.version>
+    <!-- The slice compiles against the oldest Boot line it supports and is exercised on 4.x by fixtures/automock. -->
+    <spring-boot.version>3.5.16</spring-boot.version>
+    <mockito.version>5.20.0</mockito.version>
   </properties>
 
   <dependencies>
@@ -38,6 +41,26 @@
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-context</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- @AuthzSnapshotTest: the Boot test annotation it meta-annotates, and the component filter of the slice. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-test</artifactId>
+      <version>${spring-boot.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot</artifactId>
+      <version>${spring-boot.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- The mock fallback. spring-boot-starter-test brings it to every user of the slice. -->
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <version>${mockito.version}</version>
       <scope>provided</scope>
     </dependency>
     <!-- The servlet module marks these provided, so they are not transitive: the tests need them to start an app. -->
