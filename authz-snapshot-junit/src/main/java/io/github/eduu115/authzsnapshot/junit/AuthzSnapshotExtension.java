@@ -1,9 +1,14 @@
 package io.github.eduu115.authzsnapshot.junit;
 
+import io.github.eduu115.authzsnapshot.servlet.AnalysisResult;
+import io.github.eduu115.authzsnapshot.servlet.AuthzAnalyzer;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.ExtensionContext.Namespace;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 /**
  * Resolves {@link AuthzReport} parameters. The application context comes from {@code SpringExtension}, so the test
@@ -11,6 +16,13 @@ import org.junit.jupiter.api.extension.ParameterResolver;
  * {@link AuthzSnapshot}; users never reference it directly.
  */
 public final class AuthzSnapshotExtension implements ParameterResolver {
+
+    private static final Namespace NAMESPACE = Namespace.create(AuthzSnapshotExtension.class);
+
+    /** One analysis per application context and configuration; the context compares by identity. */
+    private record CacheKey(ApplicationContext context, SnapshotSettings settings) {}
+
+    private record Analysis(AnalysisResult result, SnapshotSettings settings) {}
 
     @Override
     public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
@@ -21,6 +33,44 @@ public final class AuthzSnapshotExtension implements ParameterResolver {
     @Override
     public Object resolveParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
-        throw new UnsupportedOperationException("AuthzSnapshotExtension is not implemented yet");
+        ApplicationContext context = applicationContext(extensionContext);
+        SnapshotSettings settings;
+        Analysis analysis;
+        try {
+            settings = SnapshotSettings.resolve(extensionContext.getRequiredTestClass());
+            analysis = extensionContext
+                    .getRoot()
+                    .getStore(NAMESPACE)
+                    .getOrComputeIfAbsent(
+                            new CacheKey(context, settings),
+                            key -> new Analysis(
+                                    AuthzAnalyzer.analyze(
+                                            context, key.settings().toOptions()),
+                                    key.settings()),
+                            Analysis.class);
+        } catch (RuntimeException e) {
+            throw new ParameterResolutionException("The authz snapshot analysis failed: " + e.getMessage(), e);
+        }
+        for (String warning : analysis.result().warnings()) {
+            extensionContext.publishReportEntry(AuthzReport.REPORT_KEY + ".warning", warning);
+        }
+        return new AuthzReport(
+                analysis.result(),
+                analysis.settings().snapshot(),
+                message -> extensionContext.publishReportEntry(AuthzReport.REPORT_KEY, message));
+    }
+
+    private static ApplicationContext applicationContext(ExtensionContext extensionContext) {
+        try {
+            return SpringExtension.getApplicationContext(extensionContext);
+        } catch (RuntimeException e) {
+            throw new ParameterResolutionException(
+                    "@AuthzSnapshot needs a Spring application context, but "
+                            + extensionContext.getRequiredTestClass().getName()
+                            + " did not provide one. Annotate the test class with @SpringBootTest or"
+                            + " @WebMvcTest (importing the security configuration), or use @AuthzSnapshotTest."
+                            + " Cause: " + e.getMessage(),
+                    e);
+        }
     }
 }
