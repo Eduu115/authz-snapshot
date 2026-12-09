@@ -64,7 +64,7 @@ produces). `Spike.Form` names three spellings; see technique 2 for why the spell
 | Synthetic form (requestURI always has `/app`, except the last row) | 6.5 chain for `/admin/stats` | 7.0 chain for `/admin/stats` |
 |---|---|---|
 | servletPath=`/app`, pathInfo=path (MockMvc / Tomcat prefix mapping) | admin (correct) | admin (correct) |
-| servletPath=`/app`+path, pathInfo=null | admin | admin |
+| servletPath=`/app`+path, pathInfo=null | default (WRONG) | admin |
 | servletPath=`/app`, pathInfo=null | admin | admin |
 | servletPath=``, URI has `/app` | default (WRONG) | admin |
 | URI WITHOUT `/app`, servletPath=`` | admin (lenient) | default (WRONG, documented by a test) |
