@@ -37,3 +37,22 @@ jobs:
           ./mvnw -B verify
           -Dspring-security.version=${{ matrix.security }}
           -Dspring-framework.version=${{ matrix.framework }}
+
+  golden:
+    name: Golden fixture oracle / ${{ matrix.boot }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Standalone builds of the same golden app on Spring Boot 3.5 (Security 6.5) and 4.0 (Security 7.0).
+        boot: [boot35, boot4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - name: Oracle and discovery tests
+        working-directory: fixtures/golden/${{ matrix.boot }}
+        run: ./mvnw -B test
