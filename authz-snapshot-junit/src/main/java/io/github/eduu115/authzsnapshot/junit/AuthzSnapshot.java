@@ -33,7 +33,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * <ul>
  *   <li>{@code -Dauthz.update=true}: the snapshot is (re)written and the assertion passes.
  *   <li>On CI ({@code CI=true} in the environment): a missing or different snapshot fails, with a readable semantic diff
- *       in the message.
+ *       in the message. The system property {@code authz.ci} wins over the environment in both directions:
+ *       {@code -Dauthz.ci=true} forces CI mode and {@code -Dauthz.ci=false} forces local mode even when {@code CI=true}.
  *   <li>Locally: a missing snapshot is created and the assertion passes with a warning; a different one fails like on
  *       CI.
  *   <li>The comparison is on the model, not the text, so a new tool version that only reformats the file does not

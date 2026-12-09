@@ -131,7 +131,15 @@ public final class AuthzReport {
     }
 
     static boolean isCi() {
-        return isTrue(System.getenv("CI")) || isTrue(System.getProperty(CI_PROPERTY));
+        return isCi(System.getProperty(CI_PROPERTY), System.getenv("CI"));
+    }
+
+    /** The system property, when set to {@code true} or {@code false}, wins over the {@code CI} environment variable. */
+    static boolean isCi(String property, String environment) {
+        if (property != null && !property.isBlank()) {
+            return isTrue(property);
+        }
+        return isTrue(environment);
     }
 
     private static boolean isTrue(String value) {
