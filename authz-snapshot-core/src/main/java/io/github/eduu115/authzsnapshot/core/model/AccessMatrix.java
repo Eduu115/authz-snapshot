@@ -34,6 +34,13 @@ public record AccessMatrix(String title, List<Subject> subjects, List<String> no
         if (subjectSet.size() != subjects.size()) {
             throw new IllegalArgumentException("Duplicate subjects in matrix: " + subjects);
         }
+        Set<String> names = new HashSet<>();
+        for (Subject subject : subjects) {
+            if (!names.add(subject.name())) {
+                throw new IllegalArgumentException("Two subjects share the column name '" + subject.name()
+                        + "'; column names must be unique across subject kinds");
+            }
+        }
 
         Set<String> keys = new HashSet<>();
         for (AccessRow row : rows) {
