@@ -17,6 +17,7 @@
   <properties>
     <!-- Servlet 6.1 is a superset of 6.0: it compiles for Framework 6.2 and 7.x alike. -->
     <jakarta-servlet.version>6.1.0</jakarta-servlet.version>
+    <jakarta-annotation.version>2.1.1</jakarta-annotation.version>
   </properties>
 
   <dependencies>
@@ -59,6 +60,13 @@
     <dependency>
       <groupId>org.springframework.security</groupId>
       <artifactId>spring-security-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- @RolesAllowed, @PermitAll and @DenyAll are read by name, so the library only needs this at test time. -->
+    <dependency>
+      <groupId>jakarta.annotation</groupId>
+      <artifactId>jakarta.annotation-api</artifactId>
+      <version>${jakarta-annotation.version}</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
