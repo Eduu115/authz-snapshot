@@ -137,9 +137,7 @@ public final class SarifReport {
             location.put("physicalLocation", physical);
         } else {
             Map<String, Object> logical = new LinkedHashMap<>();
-            String name = finding.endpoint() == null
-                    ? "application"
-                    : finding.endpoint().key();
+            String name = finding.subjectLabel();
             logical.put("fullyQualifiedName", name);
             logical.put("kind", "resource");
             location.put("logicalLocations", List.of(logical));

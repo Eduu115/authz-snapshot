@@ -46,7 +46,8 @@ import java.util.Objects;
  *       "ruleId": "AZ001",
  *       "severity": "WARNING",                   // Severity name
  *       "baselineKey": "AZ001 PUT /api/items/{id}",
- *       "endpoint": "PUT /api/items/{id}",       // Endpoint.key(), or null for application-wide findings
+ *       "endpoint": "PUT /api/items/{id}",       // Endpoint.key(), or null
+ *       "target": null,                          // what it is about when not an endpoint (e.g. "c3#8 /api/typo/**"), or null
  *       "message": "...",
  *       "remediation": "...",
  *       "location": { "className": "com.example.ItemController", "methodName": "update", "line": 42 }  // or null
@@ -146,6 +147,7 @@ public final class JsonReport {
         object.put(
                 "endpoint",
                 finding.endpoint() == null ? null : finding.endpoint().key());
+        object.put("target", finding.target());
         object.put("message", finding.message());
         object.put("remediation", finding.remediation());
         SourceLocation location = finding.location();
