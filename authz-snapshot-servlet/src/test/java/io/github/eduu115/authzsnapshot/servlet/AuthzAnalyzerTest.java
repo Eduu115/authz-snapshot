@@ -153,6 +153,25 @@ class AuthzAnalyzerTest {
                         + "http c1#3 authenticated · @PreAuthorize(hasRole('EDITOR')) |");
     }
 
+    @Test
+    void optionsAddAuthoritiesAndExcludePaths() {
+        AnalysisOptions options = AnalysisOptions.defaults()
+                .withTitle("tuned")
+                .withExtraAuthorities(java.util.Set.of("ROLE_AUDITOR"))
+                .withExcludePaths(List.of("/admin/**"));
+
+        AnalysisResult result = AuthzAnalyzer.analyze(context, options);
+
+        assertThat(result.matrix().title()).isEqualTo("tuned");
+        assertThat(result.matrix().subjects()).contains(Subject.authority("ROLE_AUDITOR"));
+        assertThat(result.matrix().rows())
+                .extracting(r -> r.endpoint().key())
+                .containsExactly("GET /docs/{id}", "POST /docs/{id}", "GET /public/ping");
+        // an extra authority is judged like any other caller
+        assertThat(row(result, "GET /public/ping").verdict(Subject.authority("ROLE_AUDITOR")))
+                .isEqualTo(Verdict.ALLOW);
+    }
+
     private static AccessRow row(AnalysisResult result, String key) {
         List<AccessRow> rows = result.matrix().rows().stream()
                 .filter(row -> row.endpoint().key().equals(key))

@@ -22,9 +22,10 @@ jobs:
         # Each Spring Security line is paired with the Spring Framework line it ships against.
         # Entries match on `security`, so every java x security job gets its framework version.
         include:
-          - { security: "6.5.11", framework: "6.2.19" }
-          - { security: "7.0.9", framework: "7.0.11" }
-          - { security: "7.2.0", framework: "7.1.0" }
+          # Spring 7's SpringExtension needs JUnit 6, which is what Boot 4 ships.
+          - { security: "6.5.11", framework: "6.2.19", junit: "5.14.5" }
+          - { security: "7.0.9", framework: "7.0.11", junit: "6.0.3" }
+          - { security: "7.2.0", framework: "7.1.0", junit: "6.0.3" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -37,6 +38,7 @@ jobs:
           ./mvnw -B verify
           -Dspring-security.version=${{ matrix.security }}
           -Dspring-framework.version=${{ matrix.framework }}
+          -Djunit.version=${{ matrix.junit }}
 
   golden:
     name: Golden fixture oracle / ${{ matrix.boot }}

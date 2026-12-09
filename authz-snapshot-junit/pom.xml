@@ -12,7 +12,7 @@
 
   <artifactId>authz-snapshot-junit</artifactId>
   <name>authz-snapshot-junit</name>
-  <description>JUnit 5 extension that checks the authorization snapshot.</description>
+  <description>JUnit Jupiter extension that checks the authorization snapshot.</description>
 
   <dependencies>
     <dependency>
@@ -28,6 +28,12 @@
       <groupId>org.springframework</groupId>
       <artifactId>spring-test</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <!-- Runs Jupiter tests from inside a test, to check what the extension reports and when it fails. -->
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-testkit</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>
