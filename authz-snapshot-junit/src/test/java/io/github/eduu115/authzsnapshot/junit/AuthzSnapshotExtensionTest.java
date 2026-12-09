@@ -61,14 +61,53 @@ class AuthzSnapshotExtensionTest {
     /** A different model: anonymous may call the admin endpoint. */
     private static final String DIFFERENT = EXPECTED.replace("| ✗ | ✗ | ✓ | http c1#2", "| ✓ | ✗ | ✓ | http c1#2");
 
+    private String previousCi;
+    private String previousUpdate;
+
+    /** Local mode unless a test says otherwise, whatever the CI variable of the machine running the build says. */
     @BeforeEach
+    void startClean() throws IOException {
+        previousCi = System.getProperty("authz.ci");
+        previousUpdate = System.getProperty("authz.update");
+        System.setProperty("authz.ci", "false");
+        System.clearProperty("authz.update");
+        cleanFiles();
+    }
+
     @AfterEach
-    void clean() throws IOException {
+    void finishClean() throws IOException {
+        cleanFiles();
+        restore("authz.ci", previousCi);
+        restore("authz.update", previousUpdate);
+    }
+
+    private static void cleanFiles() throws IOException {
         deleteTree(WORK);
         Files.deleteIfExists(TEST_CLASSES_PROPERTIES);
-        System.clearProperty("authz.ci");
-        System.clearProperty("authz.update");
         CachedProbe.RESULTS.clear();
+    }
+
+    private static void restore(String key, String value) {
+        if (value == null) {
+            System.clearProperty(key);
+        } else {
+            System.setProperty(key, value);
+        }
+    }
+
+    @Test
+    void theCiPropertyWinsOverTheEnvironmentInBothDirections() {
+        assertThat(AuthzReport.isCi(null, "true")).as("environment alone").isTrue();
+        assertThat(AuthzReport.isCi(null, null)).isFalse();
+        assertThat(AuthzReport.isCi(null, "false")).isFalse();
+        assertThat(AuthzReport.isCi("false", "true"))
+                .as("-Dauthz.ci=false beats CI=true")
+                .isFalse();
+        assertThat(AuthzReport.isCi("true", "false"))
+                .as("-Dauthz.ci=true beats CI=false")
+                .isTrue();
+        assertThat(AuthzReport.isCi("true", null)).isTrue();
+        assertThat(AuthzReport.isCi("", "true")).as("blank property is ignored").isTrue();
     }
 
     // ---- scenarios ----------------------------------------------------------------------------------------------
