@@ -53,6 +53,8 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: maven
+      - name: Install the library
+        run: ./mvnw -B install -DskipTests
       - name: Oracle and discovery tests
         working-directory: fixtures/golden/${{ matrix.boot }}
         run: ./mvnw -B test
