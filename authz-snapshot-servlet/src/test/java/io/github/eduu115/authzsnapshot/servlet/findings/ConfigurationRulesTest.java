@@ -117,8 +117,8 @@ class ConfigurationRulesTest {
 
         assertThat(findings).hasSize(1);
         Finding finding = findings.get(0);
-        assertThat(finding.baselineKey()).isEqualTo("AZ005 c3#8 /api/typo/**");
-        assertThat(finding.targetIfAny()).contains("c3#8 /api/typo/**");
+        assertThat(finding.baselineKey()).isEqualTo("AZ005 /api/typo/**");
+        assertThat(finding.targetIfAny()).contains("/api/typo/**");
         assertThat(finding.endpoint()).isNull();
         assertThat(finding.severity()).isEqualTo(Severity.WARNING);
         assertThat(finding.location()).isNull();
@@ -133,7 +133,42 @@ class ConfigurationRulesTest {
                 .mvc("/other", "O#o", false)
                 .build());
 
-        assertThat(keys(findings)).containsExactly("AZ005 c1#1 GET /api/items/**", "AZ005 c2#4 /x/**");
+        assertThat(keys(findings)).containsExactly("AZ005 GET /api/items/**", "AZ005 /x/**");
+    }
+
+    @Test
+    void az005KeyDoesNotDependOnTheRulePosition() {
+        // Inserting a rule ahead renumbers the dead one (c1#2 -> c1#3) but must not change its baseline key.
+        List<Finding> before = apply(analysis()
+                .rule(1, 1, "/a/**")
+                .rule(1, 2, "/dead/**")
+                .mvc("/a/x", "A#x", false, "c1#1")
+                .build());
+        List<Finding> after = apply(analysis()
+                .rule(1, 1, "POST /a/submit")
+                .rule(1, 2, "/a/**")
+                .rule(1, 3, "/dead/**")
+                .mvc("/a/x", "A#x", false, "c1#2")
+                .mvc("/a/submit", "A#s", false, "c1#1")
+                .build());
+
+        assertThat(keys(before)).containsExactly("AZ005 /dead/**");
+        assertThat(keys(after)).containsExactly("AZ005 /dead/**");
+        assertThat(after.get(0).message()).contains("c1#3 /dead/**");
+    }
+
+    @Test
+    void az005DisambiguatesRulesThatShareAMatcher() {
+        List<Finding> findings = apply(analysis()
+                .rule(1, 1, "/x/**")
+                .rule(2, 1, "/x/**")
+                .rule(2, 2, "/x/**")
+                .rule(3, 1, "/y/**")
+                .mvc("/other", "O#o", false)
+                .build());
+
+        assertThat(keys(findings))
+                .containsExactly("AZ005 /x/** (c1)", "AZ005 /x/** (c2#1)", "AZ005 /x/** (c2#2)", "AZ005 /y/**");
     }
 
     @Test
@@ -167,7 +202,7 @@ class ConfigurationRulesTest {
         List<Finding> findings =
                 apply(analysis().rule(1, 1, "/r/**").review("/r/x", false).build());
 
-        assertThat(keys(findings)).containsExactly("AZ005 c1#1 /r/**");
+        assertThat(keys(findings)).containsExactly("AZ005 /r/**");
     }
 
     @Test
@@ -320,7 +355,7 @@ class ConfigurationRulesTest {
 
         assertThat(keys(findings))
                 .containsExactlyInAnyOrder(
-                        "AZ004", "AZ005 c1#1 /dead/**", "AZ006 GET /actuator/beans", "AZ007 GET /ignored");
+                        "AZ004", "AZ005 /dead/**", "AZ006 GET /actuator/beans", "AZ007 GET /ignored");
     }
 
     @Test

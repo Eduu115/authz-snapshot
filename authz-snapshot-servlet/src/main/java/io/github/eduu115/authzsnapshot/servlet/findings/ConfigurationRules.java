@@ -12,8 +12,10 @@ import io.github.eduu115.authzsnapshot.servlet.AnalysisResult;
 import io.github.eduu115.authzsnapshot.servlet.RowFacts;
 import io.github.eduu115.authzsnapshot.servlet.http.HttpRule;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -25,8 +27,9 @@ import java.util.TreeSet;
  * <ul>
  *   <li><b>AZ004</b> (error): at least one handler has security annotations and the context has no method security.
  *       One application-level finding (no endpoint, no target) listing how many handlers are affected.
- *   <li><b>AZ005</b> (warning): an HTTP rule that decides no row. Target {@code <chain>#<rule> <matcher>}, for example
- *       {@code c3#8 /api/typo/**}. {@code anyRequest()} rules, rules for
+ *   <li><b>AZ005</b> (warning): an HTTP rule that decides no row. Target: its matcher, for example
+ *       {@code /api/typo/**}, so that inserting a rule does not change the keys of others; only rules sharing a matcher
+ *       add the chain ({@code /x/** (c2)}) or the rule ({@code /x/** (c2#4)}). The message names the rule ({@code c3#8}). {@code anyRequest()} rules, rules for
  *       {@code /error} and {@code OPTIONS} rules (neither has rows in discovery) are never reported.
  *   <li><b>AZ006</b> (error): a sensitive actuator endpoint ({@code env}, {@code heapdump}, {@code threaddump},
  *       {@code beans}, {@code configprops}, {@code loggers}, {@code mappings}, {@code shutdown}, {@code httpexchanges},
@@ -120,7 +123,7 @@ public final class ConfigurationRules implements FindingRule {
         Set<String> deciding = new HashSet<>();
         result.facts().forEach(facts -> deciding.addAll(facts.decidingRules()));
         RuleDescriptor rule = rule("AZ005");
-        List<Finding> findings = new ArrayList<>();
+        List<HttpRule> dead = new ArrayList<>();
         for (HttpRule httpRule : result.rules()) {
             if (httpRule.matcher().equals(ANY_REQUEST)
                     || deciding.contains(httpRule.label())
@@ -128,13 +131,34 @@ public final class ConfigurationRules implements FindingRule {
                     || targetsOptions(httpRule.matcher())) {
                 continue;
             }
-            String matcher = httpRule.matcher().replaceAll("\\s+", " ").strip();
-            String target = httpRule.label() + " " + matcher;
-            String message = rule.shortDescription() + " Rule " + target + " (" + httpRule.description()
-                    + ") decides no endpoint.";
+            dead.add(httpRule);
+        }
+        // The baseline key is the matcher, not the rule's position: inserting a rule must not invalidate accepted
+        // findings. Only rules that share a matcher get the chain, and then the rule number, to stay unique.
+        Map<String, Long> perMatcher = new HashMap<>();
+        Map<String, Long> perMatcherAndChain = new HashMap<>();
+        for (HttpRule httpRule : dead) {
+            perMatcher.merge(normalize(httpRule.matcher()), 1L, Long::sum);
+            perMatcherAndChain.merge(normalize(httpRule.matcher()) + " c" + httpRule.chain(), 1L, Long::sum);
+        }
+        List<Finding> findings = new ArrayList<>();
+        for (HttpRule httpRule : dead) {
+            String matcher = normalize(httpRule.matcher());
+            String target = matcher;
+            if (perMatcher.get(matcher) > 1) {
+                target = perMatcherAndChain.get(matcher + " c" + httpRule.chain()) > 1
+                        ? matcher + " (" + httpRule.label() + ")"
+                        : matcher + " (c" + httpRule.chain() + ")";
+            }
+            String message = rule.shortDescription() + " Rule " + httpRule.label() + " " + matcher + " ("
+                    + httpRule.description() + ") decides no endpoint.";
             findings.add(Finding.aboutTarget("AZ005", rule.defaultSeverity(), target, message, rule.help(), null));
         }
         return findings;
+    }
+
+    private static String normalize(String matcher) {
+        return matcher.replaceAll("\\s+", " ").strip();
     }
 
     private static Optional<Finding> sensitiveActuator(AccessRow row) {

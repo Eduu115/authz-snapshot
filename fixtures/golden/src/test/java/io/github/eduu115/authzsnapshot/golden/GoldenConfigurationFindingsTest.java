@@ -66,7 +66,7 @@ class GoldenConfigurationFindingsTest {
                 findings().stream().filter(f -> f.endpoint() == null).toList();
 
         assertThat(withoutEndpoint).hasSize(1);
-        assertThat(withoutEndpoint.get(0).targetIfAny()).contains("c3#8 /api/typo/**");
+        assertThat(withoutEndpoint.get(0).targetIfAny()).contains("/api/typo/**");
         assertThat(withoutEndpoint.get(0).severity()).isEqualTo(Severity.WARNING);
     }
 

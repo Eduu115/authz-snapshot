@@ -82,7 +82,9 @@ Actuator: `management.endpoints.web.exposure.include=health,beans`, default base
 - **AZ001** ignores endpoints allowed only to *trusted* authorities (config `trustedAuthorities`, default
   `ROLE_ADMIN`). That is why `PATCH /{id}/publish` is not reported.
 - **AZ003** applies to writes where the HTTP layer allows every subject and method security decides.
-- **AZ005** has no endpoint. Its target is `<chain>#<rule> <pattern>`. **Model change needed:** `Finding` must carry
+- **AZ005** has no endpoint. Its target is the rule's matcher (`/api/typo/**`), not its position, so that inserting a rule
+  does not change the baseline keys of other rules. Only rules sharing a matcher add `(c<n>)`, then `(c<n>#<rule>)`. The
+  message names the rule (`c3#8`). **Model change needed:** `Finding` must carry
   a `target` for findings that have no endpoint. Otherwise two dead rules share the baseline key `AZ005`.
 
 ## The oracle

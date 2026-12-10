@@ -7,7 +7,7 @@ import java.util.Optional;
  * A potential problem reported by a rule (for example "write allowed to anonymous").
  *
  * <p>A finding is about one endpoint, about another named target that is not an endpoint (for example a dead HTTP rule
- * {@code c3#8 /api/typo/**}), or about the whole application. At most one of {@code endpoint} and {@code target} is
+ * {@code /api/typo/**}), or about the whole application. At most one of {@code endpoint} and {@code target} is
  * set.
  *
  * @param ruleId the stable rule id, for example {@code AZ001}

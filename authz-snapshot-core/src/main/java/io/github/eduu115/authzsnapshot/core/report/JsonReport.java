@@ -47,7 +47,7 @@ import java.util.Objects;
  *       "severity": "WARNING",                   // Severity name
  *       "baselineKey": "AZ001 PUT /api/items/{id}",
  *       "endpoint": "PUT /api/items/{id}",       // Endpoint.key(), or null
- *       "target": null,                          // what it is about when not an endpoint (e.g. "c3#8 /api/typo/**"), or null
+ *       "target": null,                          // what it is about when not an endpoint (e.g. "/api/typo/**"), or null
  *       "message": "...",
  *       "remediation": "...",
  *       "location": { "className": "com.example.ItemController", "methodName": "update", "line": 42 }  // or null
