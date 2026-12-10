@@ -43,8 +43,8 @@ class AuthzFindingsTest {
      * Written by hand from {@link App}: an anonymous write (AZ002, error), an EDITOR write on an id without an ownership
      * check (AZ001, warning) and a dead rule (AZ005, warning).
      */
-    private static final List<String> EXPECTED_FINDINGS = List.of(
-            "AZ001 PUT /items/{id} WARNING", "AZ002 POST /public/feedback ERROR", "AZ005 c1#2 /typo/** WARNING");
+    private static final List<String> EXPECTED_FINDINGS =
+            List.of("AZ001 PUT /items/{id} WARNING", "AZ002 POST /public/feedback ERROR", "AZ005 /typo/** WARNING");
 
     private String previousCi;
     private String previousUpdate;
@@ -97,7 +97,7 @@ class AuthzFindingsTest {
         assertThat(message)
                 .contains("2 authz findings at or above WARNING")
                 .contains("AZ001 PUT /items/{id}")
-                .contains("AZ005 c1#2 /typo/**")
+                .contains("AZ005 /typo/**")
                 .doesNotContain("AZ002");
     }
 

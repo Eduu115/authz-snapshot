@@ -6,6 +6,6 @@ AZ003 DELETE /api/items/{id} INFO
 AZ003 PATCH /api/items/{id}/publish INFO
 AZ003 POST /api/items INFO
 AZ003 PUT /api/items/{id} INFO
-AZ005 c3#8 /api/typo/** WARNING
+AZ005 /api/typo/** WARNING
 AZ006 GET /actuator/beans ERROR
 AZ007 GET /ignored/ping WARNING
