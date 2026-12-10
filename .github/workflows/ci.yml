@@ -75,3 +75,25 @@ jobs:
       - name: Oracle and discovery tests
         working-directory: fixtures/${{ matrix.fixture }}/${{ matrix.boot }}
         run: ./mvnw -B test
+
+  automock:
+    name: Test slice without infrastructure / ${{ matrix.boot }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The same microservice (JPA, Kafka, Redis, none of them running) on Spring Boot 3.5 and 4.0. The slice is one
+        # build, compiled against 3.5, that has to run on both.
+        boot: [boot35, boot4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - name: Install the library
+        run: ./mvnw -B install -DskipTests
+      - name: Slice tests against the hand-written snapshot
+        working-directory: fixtures/automock/${{ matrix.boot }}
+        run: ./mvnw -B test
