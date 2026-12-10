@@ -151,7 +151,9 @@ The tool sees what Spring Security sees, nothing more:
   Custom filters are listed in the snapshot header as "not interpreted";
 - rules that depend on headers, parameters, IP address or media type: those cells are `!`;
 - WebFlux, and `RouterFunction`s (listed as `!`), Spring Data REST, a separate management port and `/error`. These are
-  planned after 0.1.
+  planned after 0.1;
+- WebSocket and STOMP endpoints, and anything mapped by a `SimpleUrlHandlerMapping`. They are not MVC handlers, so they
+  get no row, and an HTTP rule written only for them shows up as dead (AZ005).
 
 Known limits of 0.1:
 

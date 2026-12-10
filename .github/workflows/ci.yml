@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Maven Central answers 429 when too many jobs download at once.
+      max-parallel: 4
       matrix:
         java: [17, 25]
         # 6.5.x, 7.0.x and the latest 7.y. Versions are checked on Maven Central;
@@ -52,6 +54,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Maven Central answers 429 when too many jobs download at once.
+      max-parallel: 4
       matrix:
         # Standalone builds of each fixture app on Spring Boot 3.5 (Security 6.5) and 4.0 (Security 7.0).
         fixture: [golden, golden-no-method-security, no-spring-security]
@@ -81,6 +85,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Maven Central answers 429 when too many jobs download at once.
+      max-parallel: 4
       matrix:
         # The same microservice (JPA, Kafka, Redis, none of them running) on Spring Boot 3.5 and 4.0. The slice is one
         # build, compiled against 3.5, that has to run on both.
