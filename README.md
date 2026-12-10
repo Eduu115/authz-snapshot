@@ -1,9 +1,196 @@
 # authz-snapshot
 
-A JUnit 5 extension for Spring Security (Servlet/MVC) applications. It computes which subject (anonymous, authenticated, or each role) can call each endpoint and stores that matrix as a snapshot file in git, so access changes show up in code review.
+**Who can call what, reviewed in every pull request.** authz-snapshot is a JUnit extension for Spring Security
+Servlet/MVC applications. It computes which subject can call each endpoint: anonymous, any authenticated user, and each
+role. It stores that matrix as a Markdown file in git. When a change alters access, the diff shows it in code review and
+the build fails until someone accepts it.
 
-> Status: pre-alpha, not usable yet.
+> Status: 0.1.0 in preparation, not on Maven Central yet. See [Install](#install).
+
+```markdown
+| Method | Path | Handler | anon | auth | ROLE_ADMIN | ROLE_TEACHER | Why |
+|---|---|---|---|---|---|---|---|
+| GET | /api/items/{id} | ItemController#get | ✗ | ✓ | ✓ | ✓ | http c3#5 authenticated |
+| PUT | /api/items/{id} | ItemController#update | ✗ | ✗ | ✓ | ✓ | http c3#6 permitAll · @PreAuthorize(hasAnyRole('TEACHER','ADMIN')) |
+| DELETE | /api/items/{id} | ItemController#delete | ? | ? | ✓ | ? | http c3#6 permitAll · @PreAuthorize(hasRole('ADMIN') or @itemSecurity.isOwner(#id, authentication)) |
+```
+
+Legend: ✓ allowed · ✗ denied · ? depends on arguments or identity · ! needs review
+
+## Why
+
+Access rules in Spring Security are spread across `authorizeHttpRequests`, several filter chains, `@PreAuthorize`,
+`@Secured`, `@RolesAllowed`, role hierarchies and SpEL. A one-line change in any of them can open an endpoint, and
+nothing in the diff says so. authz-snapshot turns the effective result into one reviewable file. It also flags the
+patterns that usually hide a bug, such as a write on `/{id}` that only checks a role (possible BOLA).
+
+## How it decides, and why you can trust it
+
+- **Spring decides.** Every ✓ and ✗ comes from the real `AuthorizationManager`s and method interceptors of your context,
+  called with a synthetic request and a synthetic user. Role hierarchies, the `ROLE_` prefix, rule order and the exact
+  matchers are Spring's own. No controller, service or filter body ever runs.
+- **We only explain.** The rules are also read (white box) to write the *Why* column. When our reading and Spring's
+  answer disagree, the cell is `!` and the problem is reported. A ✓ or ✗ is never guessed.
+- **Three-valued logic.** `hasRole('ADMIN') or #id == principal.id` is ✓ for ADMIN and `?` for everyone else. Without
+  this, a naive evaluation with null arguments would print a false ✗.
+- It is tested against hand-written expected snapshots ("golden" apps), and every cell is checked against real MockMvc
+  requests. This runs on Spring Boot 3.5 and 4.0, and on Spring Security 6.5, 7.0 and 7.2 with Java 17 and 25.
+
+## Quick start
+
+In a Spring Boot service, with no database, broker or cache running and no hand-written mocks:
+
+```java
+@AuthzSnapshotTest
+class AccessControlTest {
+    @Test
+    void accessMatrixIsReviewed(AuthzReport report) {
+        report.assertMatchesSnapshot();
+        report.assertNoFindings(Severity.WARNING);
+    }
+}
+```
+
+`@AuthzSnapshotTest` starts a slice with your controllers, your security configuration and method security. It switches
+off infrastructure auto-configuration (JDBC, JPA, Kafka, Redis, caches...) and turns every missing dependency into a
+Mockito mock. It never replaces a bean that exists, and `@ConfigurationProperties` types are bound for real with their
+defaults.
+
+If you already have a test that starts the context (`@SpringBootTest`, or `@WebMvcTest` with the security configuration
+imported), use `@AuthzSnapshot` on it instead:
+
+```java
+@SpringBootTest
+@AuthzSnapshot
+class AccessControlTest {
+    @Test
+    void accessMatrixIsReviewed(AuthzReport report) {
+        report.assertMatchesSnapshot();
+    }
+}
+```
+
+## The snapshot flow
+
+| Situation | Result |
+|---|---|
+| Local run, no `authz-snapshot.md` yet | The file is created, the test passes with a warning. Review and commit it. |
+| The matrix changed | The test fails with a readable diff. The new snapshot is written next to the old one as `authz-snapshot.new.md`. |
+| You accept the change | Run the tests with `-Dauthz.update=true` and commit the file. |
+| CI (`CI=true`), snapshot missing or different | The test fails. Nothing is created or rewritten. |
+| Only formatting changed (new tool version) | The test passes: models are compared, not text. |
+
+`-Dauthz.ci=true|false` overrides the `CI` environment variable. Add `*.new.md` to `.gitignore`, or upload it as a CI
+artifact.
+
+## Findings
+
+| Id | Severity | What it detects |
+|---|---|---|
+| AZ001 | warning | A write on a path with `{id}`, allowed to a role by a rule that never looks at arguments or identity: **possible BOLA**. Trusted roles (default `ROLE_ADMIN`) are not reported. |
+| AZ002 | error | A write (POST, PUT, PATCH, DELETE) allowed to anonymous callers. |
+| AZ003 | info | The HTTP layer allows a write to everyone, and only an annotation protects it: no defense in depth. |
+| AZ004 | error | Security annotations are present, but method security is not enabled, so Spring ignores them. |
+| AZ005 | warning | An HTTP rule that decides no endpoint, usually a typo (`/api/challenge/**` against `/api/challenges/**`). |
+| AZ006 | error | A sensitive actuator endpoint (`env`, `heapdump`, `beans`, `configprops`, `loggers`...) open to anonymous or any authenticated user. |
+| AZ007 | warning | An endpoint with no security filter chain (`web.ignoring()` or no chain matches). |
+
+`report.assertNoFindings(Severity.WARNING)` fails on findings at that level or above. Accept an intended finding in
+`authz-baseline.json`, with a mandatory justification. The failure message prints the entry to paste:
+
+```json
+{
+  "formatVersion": 1,
+  "accepted": [
+    { "finding": "AZ002 POST /api/auth/register", "justification": "Public sign-up, rate limited." }
+  ]
+}
+```
+
+Every run also writes `target/authz-report.json` (matrix and findings, for tools) and `target/authz.sarif`. Upload the
+SARIF file to GitHub code scanning and findings appear on the controller line in the pull request:
+
+```yaml
+- uses: github/codeql-action/upload-sarif@v3
+  if: always()
+  with:
+    sarif_file: target/authz.sarif
+```
+
+## Configuration
+
+Set these as attributes of `@AuthzSnapshot` / `@AuthzSnapshotTest`, or in `authz-snapshot.properties` at the root of
+the test classpath. Attributes win over the file.
+
+| Attribute | Property | Default |
+|---|---|---|
+| `snapshot` | `authz.snapshot` | `authz-snapshot.md` |
+| `title` | `authz.title` | `spring.application.name` |
+| `extraAuthorities` | `authz.extraAuthorities` | none (add roles that only exist through a role hierarchy) |
+| `excludePaths` | `authz.excludePaths` | none (Ant patterns, e.g. `/actuator/**`) |
+| `baseline` | `authz.baseline` | `authz-baseline.json` |
+| `trustedAuthorities` | `authz.trustedAuthorities` | `ROLE_ADMIN` |
+| `reportDir` | `authz.reportDir` | `target` (use `build` with Gradle) |
+
+Only on `@AuthzSnapshotTest`:
+
+| Attribute | Default | Use |
+|---|---|---|
+| `automock` | `true` | `false` makes missing beans fail with Spring's own message. |
+| `noMock` | none | Types that must never be mocked. |
+| `scan` | `SECURITY` | `ALL` scans every component, not only web and security types. |
+| `keep` | none | Components to keep with `SECURITY` scan, e.g. a bean your security rules need for real. |
+| `classes`, `properties` | | Passed to `@SpringBootTest`. |
+
+## What it does not see
+
+The tool sees what Spring Security sees, nothing more:
+
+- authorization written inside method bodies (`if (!item.owner().equals(user)) throw ...`);
+- rules stored in a database, `HandlerInterceptor`s, and custom filters that reject requests before Spring Security.
+  Custom filters are listed in the snapshot header as "not interpreted";
+- rules that depend on headers, parameters, IP address or media type: those cells are `!`;
+- WebFlux, and `RouterFunction`s (listed as `!`), Spring Data REST, a separate management port and `/error`. These are
+  planned after 0.1.
+
+Known limits of 0.1:
+
+- A role that only exists through a role hierarchy gets no column unless you add it with `extraAuthorities`.
+- Excluding paths keeps the role columns that only those paths used.
+- A rule that only decides `!` rows can be reported as dead (AZ005); accept it in the baseline.
+- `@AuthzSnapshotTest` switches infrastructure off by a deny-list of package words. Unusual infrastructure can be
+  excluded with `properties = "spring.autoconfigure.exclude=..."`. Startup code that calls methods on a mocked
+  dependency may need `keep` or `automock = false`.
+
+## Install
+
+Not on Maven Central yet. Build and install it locally:
+
+```bash
+./mvnw -B install -DskipTests
+```
+
+```xml
+<dependency>
+  <groupId>io.github.eduu115</groupId>
+  <artifactId>authz-snapshot-junit</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <scope>test</scope>
+</dependency>
+```
+
+Requirements: Java 17+, Spring Security 6.5 or 7.x (Spring Boot 3.5 or 4.x), JUnit Jupiter 5.14+ or 6. Spring, Spring
+Boot and Mockito are `provided`: the library uses the versions your application already has.
+
+## Building
+
+```bash
+./mvnw -B verify
+```
+
+The golden apps live in `fixtures/` and build on their own against Boot 3.5 and 4.0. See `.github/workflows/ci.yml`.
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE).
+Apache License 2.0, see [LICENSE](LICENSE). Not affiliated with the Spring project: "for Spring Security" describes
+what it works with.
