@@ -322,4 +322,13 @@ class ConfigurationRulesTest {
                 .containsExactlyInAnyOrder(
                         "AZ004", "AZ005 c1#1 /dead/**", "AZ006 GET /actuator/beans", "AZ007 GET /ignored");
     }
+
+    @Test
+    void rulesForTheErrorPageAreNeverDead() {
+        assertThat(ConfigurationRules.targetsErrorPath("/error")).isTrue();
+        assertThat(ConfigurationRules.targetsErrorPath("/error/**")).isTrue();
+        assertThat(ConfigurationRules.targetsErrorPath("GET /error")).isTrue();
+        assertThat(ConfigurationRules.targetsErrorPath("/errors")).isFalse();
+        assertThat(ConfigurationRules.targetsErrorPath("/api/error")).isFalse();
+    }
 }
