@@ -331,4 +331,11 @@ class ConfigurationRulesTest {
         assertThat(ConfigurationRules.targetsErrorPath("/errors")).isFalse();
         assertThat(ConfigurationRules.targetsErrorPath("/api/error")).isFalse();
     }
+
+    @Test
+    void preflightRulesAreNeverDead() {
+        assertThat(ConfigurationRules.targetsOptions("OPTIONS /**")).isTrue();
+        assertThat(ConfigurationRules.targetsOptions("GET /options/**")).isFalse();
+        assertThat(ConfigurationRules.targetsOptions("/options")).isFalse();
+    }
 }

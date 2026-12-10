@@ -26,8 +26,8 @@ import java.util.TreeSet;
  *   <li><b>AZ004</b> (error): at least one handler has security annotations and the context has no method security.
  *       One application-level finding (no endpoint, no target) listing how many handlers are affected.
  *   <li><b>AZ005</b> (warning): an HTTP rule that decides no row. Target {@code <chain>#<rule> <matcher>}, for example
- *       {@code c3#8 /api/typo/**}. {@code anyRequest()} rules and rules for
- *       {@code /error} (left out of discovery by default) are never reported.
+ *       {@code c3#8 /api/typo/**}. {@code anyRequest()} rules, rules for
+ *       {@code /error} and {@code OPTIONS} rules (neither has rows in discovery) are never reported.
  *   <li><b>AZ006</b> (error): a sensitive actuator endpoint ({@code env}, {@code heapdump}, {@code threaddump},
  *       {@code beans}, {@code configprops}, {@code loggers}, {@code mappings}, {@code shutdown}, {@code httpexchanges},
  *       {@code sessions}, {@code caches}, {@code scheduledtasks}, {@code conditions}) allowed for certain to {@code anon}
@@ -111,6 +111,11 @@ public final class ConfigurationRules implements FindingRule {
         return path.equals(ERROR_PATH) || path.startsWith(ERROR_PATH + "/");
     }
 
+    /** {@code OPTIONS /**}: discovery has no rows for implicit OPTIONS (CORS preflight), so such rules never decide. */
+    static boolean targetsOptions(String matcher) {
+        return matcher.strip().startsWith("OPTIONS ");
+    }
+
     private static List<Finding> deadRules(AnalysisResult result) {
         Set<String> deciding = new HashSet<>();
         result.facts().forEach(facts -> deciding.addAll(facts.decidingRules()));
@@ -119,7 +124,8 @@ public final class ConfigurationRules implements FindingRule {
         for (HttpRule httpRule : result.rules()) {
             if (httpRule.matcher().equals(ANY_REQUEST)
                     || deciding.contains(httpRule.label())
-                    || targetsErrorPath(httpRule.matcher())) {
+                    || targetsErrorPath(httpRule.matcher())
+                    || targetsOptions(httpRule.matcher())) {
                 continue;
             }
             String matcher = httpRule.matcher().replaceAll("\\s+", " ").strip();
