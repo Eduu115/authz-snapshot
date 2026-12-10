@@ -54,7 +54,7 @@ jobs:
       fail-fast: false
       matrix:
         # Standalone builds of each fixture app on Spring Boot 3.5 (Security 6.5) and 4.0 (Security 7.0).
-        fixture: [golden, golden-no-method-security]
+        fixture: [golden, golden-no-method-security, no-spring-security]
         boot: [boot35, boot4]
     steps:
       - uses: actions/checkout@v4
