@@ -1,0 +1,5 @@
+# Expected findings without Spring Security on the classpath: one per line, "<baseline key> <SEVERITY>", sorted.
+# Nothing protects any endpoint: an anonymous write (AZ002) and no security chain on every row (AZ007).
+AZ002 POST /events ERROR
+AZ007 GET /stats WARNING
+AZ007 POST /events WARNING

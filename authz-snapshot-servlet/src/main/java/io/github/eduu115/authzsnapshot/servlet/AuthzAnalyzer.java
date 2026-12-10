@@ -78,6 +78,15 @@ public final class AuthzAnalyzer {
                         .filter(endpoint ->
                                 !options.excludes(endpoint.endpoint().path()))
                         .toList();
+        if (WithoutSpringSecurity.applies(context.getClassLoader())) {
+            return WithoutSpringSecurity.analyze(title, endpoints, options);
+        }
+        return withSpringSecurity(context, title, endpoints, options);
+    }
+
+    /** Kept apart so that this class can be loaded and linked in an application without Spring Security. */
+    private static AnalysisResult withSpringSecurity(
+            ApplicationContext context, String title, List<DiscoveredEndpoint> endpoints, AnalysisOptions options) {
         SyntheticRequestFactory requests = new SyntheticRequestFactory(context);
         HttpLayerAnalyzer http = new HttpLayerAnalyzer(context);
         MethodLayerAnalyzer method = new MethodLayerAnalyzer(context);
