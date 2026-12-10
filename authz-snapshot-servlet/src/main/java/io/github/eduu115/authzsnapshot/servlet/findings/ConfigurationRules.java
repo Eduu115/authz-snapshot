@@ -26,7 +26,8 @@ import java.util.TreeSet;
  *   <li><b>AZ004</b> (error): at least one handler has security annotations and the context has no method security.
  *       One application-level finding (no endpoint, no target) listing how many handlers are affected.
  *   <li><b>AZ005</b> (warning): an HTTP rule that decides no row. Target {@code <chain>#<rule> <matcher>}, for example
- *       {@code c3#8 /api/typo/**}. {@code anyRequest()} rules are never reported.
+ *       {@code c3#8 /api/typo/**}. {@code anyRequest()} rules and rules for
+ *       {@code /error} (left out of discovery by default) are never reported.
  *   <li><b>AZ006</b> (error): a sensitive actuator endpoint ({@code env}, {@code heapdump}, {@code threaddump},
  *       {@code beans}, {@code configprops}, {@code loggers}, {@code mappings}, {@code shutdown}, {@code httpexchanges},
  *       {@code sessions}, {@code caches}, {@code scheduledtasks}, {@code conditions}) allowed for certain to {@code anon}
@@ -56,6 +57,10 @@ public final class ConfigurationRules implements FindingRule {
 
     private static final String ACTUATOR_PREFIX = "actuator:";
     private static final String ANY_REQUEST = "any request";
+
+    /** Discovery leaves out Boot's error controller by default, so a rule for it never decides a row. */
+    private static final String ERROR_PATH = "/error";
+
     private static final int EXAMPLES = 3;
 
     @Override
@@ -96,13 +101,25 @@ public final class ConfigurationRules implements FindingRule {
         return Optional.of(new Finding("AZ004", rule.defaultSeverity(), null, message, rule.help(), null));
     }
 
+    /** {@code /error}, {@code /error/**} or {@code GET /error}: the error page is not analysed, so it is not dead. */
+    static boolean targetsErrorPath(String matcher) {
+        String path = matcher.strip();
+        int space = path.indexOf(' ');
+        if (space > 0 && !path.startsWith("/")) {
+            path = path.substring(space + 1).strip();
+        }
+        return path.equals(ERROR_PATH) || path.startsWith(ERROR_PATH + "/");
+    }
+
     private static List<Finding> deadRules(AnalysisResult result) {
         Set<String> deciding = new HashSet<>();
         result.facts().forEach(facts -> deciding.addAll(facts.decidingRules()));
         RuleDescriptor rule = rule("AZ005");
         List<Finding> findings = new ArrayList<>();
         for (HttpRule httpRule : result.rules()) {
-            if (httpRule.matcher().equals(ANY_REQUEST) || deciding.contains(httpRule.label())) {
+            if (httpRule.matcher().equals(ANY_REQUEST)
+                    || deciding.contains(httpRule.label())
+                    || targetsErrorPath(httpRule.matcher())) {
                 continue;
             }
             String matcher = httpRule.matcher().replaceAll("\\s+", " ").strip();
