@@ -174,7 +174,7 @@ Not on Maven Central yet. Build and install it locally:
 
 ```xml
 <dependency>
-  <groupId>io.github.eduu115</groupId>
+  <groupId>es.gubia</groupId>
   <artifactId>authz-snapshot-junit</artifactId>
   <version>0.1.0-SNAPSHOT</version>
   <scope>test</scope>

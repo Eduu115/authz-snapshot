@@ -8,7 +8,7 @@
     <version>4.0.10</version>
     <relativePath/>
   </parent>
-  <groupId>io.github.eduu115.authzsnapshot.spike</groupId>
+  <groupId>es.gubia.authzsnapshot.spike</groupId>
   <artifactId>spike-boot4</artifactId>
   <version>0.0.0-SNAPSHOT</version>
   <name>spike-boot4</name>

@@ -8,7 +8,7 @@
     <version>4.0.10</version>
     <relativePath/>
   </parent>
-  <groupId>io.github.eduu115.authzsnapshot.spike</groupId>
+  <groupId>es.gubia.authzsnapshot.spike</groupId>
   <artifactId>spike-automock-boot4</artifactId>
   <version>0.0.0-SNAPSHOT</version>
   <name>spike-automock-boot4</name>
@@ -27,7 +27,7 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
 
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope></dependency>
-    <dependency><groupId>io.github.eduu115</groupId><artifactId>authz-snapshot-servlet</artifactId><version>0.1.0-SNAPSHOT</version><scope>test</scope></dependency>
+    <dependency><groupId>es.gubia</groupId><artifactId>authz-snapshot-servlet</artifactId><version>0.1.0-SNAPSHOT</version><scope>test</scope></dependency>
   </dependencies>
   <build>
     <resources>

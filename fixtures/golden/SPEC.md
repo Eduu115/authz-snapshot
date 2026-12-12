@@ -10,7 +10,7 @@ by the oracle, or an explicit design decision. Never change them just to make th
 
 ## The app
 
-Package `io.github.eduu115.authzsnapshot.golden`. Every controller method body throws
+Package `es.gubia.authzsnapshot.golden`. Every controller method body throws
 `IllegalStateException("controller body executed")`: analysis and oracle must never run business code.
 
 ### Security configuration

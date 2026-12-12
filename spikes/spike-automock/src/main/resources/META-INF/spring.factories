@@ -1,2 +1,2 @@
 org.springframework.test.context.ContextCustomizerFactory=\
-io.github.eduu115.authzsnapshot.spike.automock.AutomockContextCustomizerFactory
+es.gubia.authzsnapshot.spike.automock.AutomockContextCustomizerFactory
