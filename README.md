@@ -7,13 +7,11 @@ the build fails until someone accepts it.
 
 > Status: 0.1.0 in preparation, not on Maven Central yet. See [Install](#install).
 
-```markdown
 | Method | Path | Handler | anon | auth | ROLE_ADMIN | ROLE_TEACHER | Why |
-|---|---|---|---|---|---|---|---|
-| GET | /api/items/{id} | ItemController#get | ✗ | ✓ | ✓ | ✓ | http c3#5 authenticated |
-| PUT | /api/items/{id} | ItemController#update | ✗ | ✗ | ✓ | ✓ | http c3#6 permitAll · @PreAuthorize(hasAnyRole('TEACHER','ADMIN')) |
-| DELETE | /api/items/{id} | ItemController#delete | ? | ? | ✓ | ? | http c3#6 permitAll · @PreAuthorize(hasRole('ADMIN') or @itemSecurity.isOwner(#id, authentication)) |
-```
+|---|---|---|:-:|:-:|:-:|:-:|---|
+| GET | `/api/items/{id}` | `ItemController#get` | ✗ | ✓ | ✓ | ✓ | `http c3#5 authenticated` |
+| PUT | `/api/items/{id}` | `ItemController#update` | ✗ | ✗ | ✓ | ✓ | `http c3#6 permitAll · @PreAuthorize(hasAnyRole('TEACHER','ADMIN'))` |
+| DELETE | `/api/items/{id}` | `ItemController#delete` | ? | ? | ✓ | ? | `http c3#6 permitAll · @PreAuthorize(hasRole('ADMIN') or @itemSecurity.isOwner(#id, authentication))` |
 
 Legend: ✓ allowed · ✗ denied · ? depends on arguments or identity · ! needs review
 
