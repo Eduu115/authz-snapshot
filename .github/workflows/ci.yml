@@ -37,7 +37,9 @@ jobs:
       - name: Cache Maven dependencies
         # One cache per job (their dependency sets differ), keyed by the POMs. When a POM changes,
         # restore-keys fall back to the newest cache of the same job, so only new artifacts are
-        # downloaded instead of every job hitting Maven Central from scratch (429).
+        # downloaded instead of every job hitting Maven Central from scratch (429). No broader
+        # fallback: the PR's own ref is searched first, so a generic prefix would pick a sibling
+        # job's cache (other Spring versions) over this job's cache on main.
         uses: actions/cache@v4
         with:
           path: |
@@ -47,7 +49,6 @@ jobs:
           key: m2-build-j${{ matrix.java }}-s${{ matrix.security }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             m2-build-j${{ matrix.java }}-s${{ matrix.security }}-
-            m2-build-
       - name: Cache the Maven distribution
         uses: actions/cache@v4
         with:
@@ -82,7 +83,9 @@ jobs:
       - name: Cache Maven dependencies
         # One cache per job (their dependency sets differ), keyed by the POMs. When a POM changes,
         # restore-keys fall back to the newest cache of the same job, so only new artifacts are
-        # downloaded instead of every job hitting Maven Central from scratch (429).
+        # downloaded instead of every job hitting Maven Central from scratch (429). No broader
+        # fallback: the PR's own ref is searched first, so a generic prefix would pick a sibling
+        # job's cache (other Spring versions) over this job's cache on main.
         uses: actions/cache@v4
         with:
           path: |
@@ -92,7 +95,6 @@ jobs:
           key: m2-fixture-${{ matrix.fixture }}-${{ matrix.boot }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             m2-fixture-${{ matrix.fixture }}-${{ matrix.boot }}-
-            m2-fixture-
       - name: Cache the Maven distribution
         uses: actions/cache@v4
         with:
@@ -126,7 +128,9 @@ jobs:
       - name: Cache Maven dependencies
         # One cache per job (their dependency sets differ), keyed by the POMs. When a POM changes,
         # restore-keys fall back to the newest cache of the same job, so only new artifacts are
-        # downloaded instead of every job hitting Maven Central from scratch (429).
+        # downloaded instead of every job hitting Maven Central from scratch (429). No broader
+        # fallback: the PR's own ref is searched first, so a generic prefix would pick a sibling
+        # job's cache (other Spring versions) over this job's cache on main.
         uses: actions/cache@v4
         with:
           path: |
@@ -136,7 +140,6 @@ jobs:
           key: m2-automock-${{ matrix.boot }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             m2-automock-${{ matrix.boot }}-
-            m2-automock-
       - name: Cache the Maven distribution
         uses: actions/cache@v4
         with:
