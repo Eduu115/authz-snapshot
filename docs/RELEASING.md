@@ -6,7 +6,8 @@ release is fixed by publishing the next version.
 ## One-time setup (maintainer)
 
 1. Sign in to <https://central.sonatype.com> with the `Eduu115` GitHub account and check
-   that the namespace `io.github.eduu115` is verified.
+   that the namespace `es.gubia` is verified (it is proven with a DNS TXT record on
+   `gubia.es`, so the domain must stay registered).
 2. Generate a user token (*View Account → Generate User Token*) and store it in
    `~/.m2/settings.xml` (`chmod 600`), never in the repository:
 

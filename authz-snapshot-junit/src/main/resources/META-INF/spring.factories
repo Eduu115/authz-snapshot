@@ -1,2 +1,2 @@
 org.springframework.test.context.ContextCustomizerFactory=\
-io.github.eduu115.authzsnapshot.junit.slice.AuthzSnapshotTestContextCustomizerFactory
+es.gubia.authzsnapshot.junit.slice.AuthzSnapshotTestContextCustomizerFactory

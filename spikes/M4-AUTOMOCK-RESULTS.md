@@ -26,7 +26,7 @@ framework's own `@WebMvcTest` also starts and mocks, but silently drops actuator
   (using `docs/snapshot-format.md` and the golden file as format references). It matched the output byte for byte the
   first time it was compared, and was never edited afterwards.
 * `spikes/spike-automock/`: the three approaches below, as tests that run on both lines.
-* Phase 2 (the library): `authz-snapshot-junit`, package `io.github.eduu115.authzsnapshot.junit.slice`.
+* Phase 2 (the library): `authz-snapshot-junit`, package `es.gubia.authzsnapshot.junit.slice`.
 
 ## Method
 

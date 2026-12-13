@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <!-- groupId is declared only here; modules inherit it. Published coordinates are permanent. -->
-  <groupId>io.github.eduu115</groupId>
+  <groupId>es.gubia</groupId>
   <artifactId>authz-snapshot-parent</artifactId>
   <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
@@ -13,6 +13,11 @@
   <name>authz-snapshot</name>
   <description>Authorization matrix snapshots for Spring Security: see who can call each endpoint, and catch changes in code review.</description>
   <url>https://github.com/Eduu115/authz-snapshot</url>
+
+  <organization>
+    <name>Gubia Digital</name>
+    <url>https://gubiadigital.es</url>
+  </organization>
 
   <licenses>
     <license>
