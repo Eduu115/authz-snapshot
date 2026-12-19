@@ -34,8 +34,9 @@ import java.util.TreeSet;
  *       rule) and is usually written for static resources or paths served by filters, which have no row: it is info.
  *       Target: its matcher, for example
  *       {@code /api/typo/**}, so that inserting a rule does not change the keys of others; only rules sharing a matcher
- *       add the chain ({@code /x/** (c2)}) or the rule ({@code /x/** (c2#4)}). The message names the rule ({@code c3#8}). {@code anyRequest()} rules, rules for
- *       {@code /error} and {@code OPTIONS} rules (neither has rows in discovery) are never reported.
+ *       add the chain ({@code /x/** (c2)}) or the rule ({@code /x/** (c2#4)}). The message names the rule as the Why
+ *       column does ({@code c3 /api/typo/**}). {@code anyRequest()} rules, rules for {@code /error} and
+ *       {@code OPTIONS} rules (neither has rows in discovery) are never reported.
  *   <li><b>AZ006</b> (error): a sensitive actuator endpoint ({@code env}, {@code heapdump}, {@code threaddump},
  *       {@code beans}, {@code configprops}, {@code loggers}, {@code mappings}, {@code shutdown}, {@code httpexchanges},
  *       {@code sessions}, {@code caches}, {@code scheduledtasks}, {@code conditions}) allowed for certain to {@code anon}
@@ -158,12 +159,12 @@ public final class ConfigurationRules implements FindingRule {
         Map<String, Long> perMatcher = new HashMap<>();
         Map<String, Long> perMatcherAndChain = new HashMap<>();
         for (HttpRule httpRule : dead) {
-            perMatcher.merge(normalize(httpRule.matcher()), 1L, Long::sum);
-            perMatcherAndChain.merge(normalize(httpRule.matcher()) + " c" + httpRule.chain(), 1L, Long::sum);
+            perMatcher.merge(httpRule.matcherText(), 1L, Long::sum);
+            perMatcherAndChain.merge(httpRule.matcherText() + " c" + httpRule.chain(), 1L, Long::sum);
         }
         List<Finding> findings = new ArrayList<>();
         for (HttpRule httpRule : dead) {
-            String matcher = normalize(httpRule.matcher());
+            String matcher = httpRule.matcherText();
             String target = matcher;
             if (perMatcher.get(matcher) > 1) {
                 target = perMatcherAndChain.get(matcher + " c" + httpRule.chain()) > 1
@@ -171,7 +172,7 @@ public final class ConfigurationRules implements FindingRule {
                         : matcher + " (c" + httpRule.chain() + ")";
             }
             boolean grantsOnly = httpRule.description().equals(PERMIT_ALL);
-            String message = rule.shortDescription() + " Rule " + httpRule.label() + " " + matcher + " ("
+            String message = rule.shortDescription() + " Rule " + httpRule.reference() + " ("
                     + httpRule.description() + ") decides no endpoint."
                     + (grantsOnly ? DEAD_PERMIT_ALL_RULE : DEAD_RESTRICTING_RULE);
             findings.add(
@@ -180,10 +181,6 @@ public final class ConfigurationRules implements FindingRule {
                             : Finding.aboutTarget("AZ005", rule.defaultSeverity(), target, message, rule.help(), null));
         }
         return findings;
-    }
-
-    private static String normalize(String matcher) {
-        return matcher.replaceAll("\\s+", " ").strip();
     }
 
     private static Optional<Finding> sensitiveActuator(AccessRow row) {
