@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import es.gubia.authzsnapshot.core.model.AccessRow;
 import es.gubia.authzsnapshot.core.model.Subject;
 import es.gubia.authzsnapshot.core.model.Verdict;
+import es.gubia.authzsnapshot.junit.AuthzSnapshotTest;
 import es.gubia.authzsnapshot.servlet.AnalysisResult;
 import es.gubia.authzsnapshot.servlet.AuthzAnalyzer;
 import java.util.LinkedHashMap;

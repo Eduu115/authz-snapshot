@@ -12,7 +12,7 @@ import es.gubia.authzsnapshot.automock.service.OrderService;
 import es.gubia.authzsnapshot.automock.web.ControllerBodyProbe;
 import es.gubia.authzsnapshot.automock.web.OrderController;
 import es.gubia.authzsnapshot.automock.web.ReportController;
-import es.gubia.authzsnapshot.junit.slice.AuthzSnapshotTest;
+import es.gubia.authzsnapshot.junit.AuthzSnapshotTest;
 import es.gubia.authzsnapshot.junit.slice.AutomockRegistry;
 import es.gubia.authzsnapshot.servlet.AuthzAnalyzer;
 import java.nio.charset.StandardCharsets;

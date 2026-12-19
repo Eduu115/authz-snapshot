@@ -3,6 +3,7 @@ package es.gubia.authzsnapshot.junit.slice;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import es.gubia.authzsnapshot.junit.AuthzSnapshot;
+import es.gubia.authzsnapshot.junit.AuthzSnapshotTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.annotation.MergedAnnotations;

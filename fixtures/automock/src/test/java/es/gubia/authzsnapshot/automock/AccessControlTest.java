@@ -3,7 +3,7 @@ package es.gubia.authzsnapshot.automock;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import es.gubia.authzsnapshot.junit.AuthzReport;
-import es.gubia.authzsnapshot.junit.slice.AuthzSnapshotTest;
+import es.gubia.authzsnapshot.junit.AuthzSnapshotTest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

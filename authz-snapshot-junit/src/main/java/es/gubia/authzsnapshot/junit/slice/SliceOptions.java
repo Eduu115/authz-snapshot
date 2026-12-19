@@ -1,5 +1,6 @@
 package es.gubia.authzsnapshot.junit.slice;
 
+import es.gubia.authzsnapshot.junit.AuthzSnapshotTest;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.TreeSet;

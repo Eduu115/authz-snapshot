@@ -1,6 +1,5 @@
-package es.gubia.authzsnapshot.junit.slice;
+package es.gubia.authzsnapshot.junit;
 
-import es.gubia.authzsnapshot.junit.AuthzSnapshot;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Inherited;
