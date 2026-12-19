@@ -3,6 +3,10 @@
 The snapshot is a Markdown file meant to be read in code review: GitHub renders it as a table, and the raw text gives a
 clean line-per-endpoint diff. It is generated; it is never edited by hand.
 
+**Format 1 is frozen from 0.1.0.** See [Compatibility](#compatibility) for what that promises and what may still change.
+The other files the tool reads or writes are described in [baseline-format.md](baseline-format.md) and
+[report-format.md](report-format.md).
+
 ## Example
 
 ```markdown
@@ -34,10 +38,12 @@ Writers must produce exactly this layout, so that the same matrix always produce
    breaks a snapshot.
 4. **Notes:** zero or more lines starting with `- `, one per matrix note, in matrix order, followed by a blank line.
    When there are no notes, this block and its blank line are omitted.
-5. **Table header:** `| Method | Path | Handler | <subject>... | Why |`, with subjects in canonical matrix order and
-   labelled by `Subject.name()`. The separator row has one `---` per column and no alignment colons.
-6. **One row per endpoint**, in canonical matrix order:
-   - **Method:** the enum name.
+5. **Table header:** `| Method | Path | Handler | <subject>... | Why |`, with subjects in canonical order (rule 14) and
+   labelled by `Subject.name()`. The separator row has one `---` per column and no alignment colons. `anon` and
+   `auth` are reserved labels (the anonymous and the authenticated-without-authorities caller); every other label is
+   an authority, unless the custom-subjects line (rule 9) names it.
+6. **One row per endpoint**, in canonical order (rule 14):
+   - **Method:** the enum name: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` or `TRACE`.
    - **Path:** the path, followed by ` [<conditions>]` when the endpoint has conditions.
    - **Handler:** the handler label.
    - **One cell per subject:** the verdict symbol (`✓`, `✗`, `?` or `!`).
@@ -53,17 +59,24 @@ Writers must produce exactly this layout, so that the same matrix always produce
     Anything else that deviates from the layout is an error that names the line number. That includes trailing
     whitespace, a missing final newline, rows or subjects out of canonical order, and duplicate endpoints.
 11. **The Path cell** is split at the first `" ["`. What follows must end with `]` and is the conditions, so brackets
-    inside conditions and regex paths such as `/a/{id:[0-9]+}` both work.
+    inside conditions and regex paths such as `/a/{id:[0-9]+}` both work. Empty conditions in brackets (`" []"`) are a
+    parse error; an endpoint without conditions has no brackets at all.
 12. **What a writer refuses.** These cannot be read back losslessly, so a writer refuses them instead of producing an
     ambiguous file:
     - a path containing `" ["`;
-    - empty conditions in brackets (`" []"`);
     - a title or note with trailing whitespace;
     - an empty note, or a note starting with `Custom subjects: `;
     - a custom subject name containing `", "` or ending in whitespace;
-    - line breaks in a path, conditions or handler.
+    - two subjects with the same column name (an authority and a custom subject, for example);
+    - line breaks in a path, conditions, handler or subject name.
 13. **The endpoint source** (MVC, actuator, router function) is not stored. Parsed endpoints are `MVC`, and endpoint
     equality ignores the source, so a matrix read back from its snapshot equals the matrix that was written.
+14. **Canonical order.** Parsers check it, so it is part of the format:
+    - **Subjects** by kind, then by name: `anon`, `auth`, authorities, custom subjects.
+    - **Rows** by path, then by method in the order of rule 6 (`GET` before `HEAD` before `POST`..., not alphabetical),
+      then by conditions; an endpoint without conditions comes first.
+    - Names, paths and conditions are compared by UTF-16 code unit (Java's `String.compareTo`), not by locale:
+      `ROLE_ADMIN` sorts before `SCOPE_reports`, uppercase before lowercase, and `consumes=[a]` before `consumes=a`.
 
 ## The Why column
 
@@ -84,6 +97,10 @@ when the decision changes:
 Findings use the same rule name in their messages (`Decided by: http c1 /api/** permitAll`, and
 `Rule c3 /api/typo/** (...) decides no endpoint` for AZ005).
 
+**The Why text is not frozen.** Its wording is output, not syntax: a later version may explain a decision better (as
+RC2 did). Such a change never needs a new format version, but it is a difference (see [Comparison](#comparison)), so
+it is always announced in the release notes.
+
 **Upgrading from 0.1.0-RC1.** RC1 named rules by position (`http c1#3 authenticated`). The format version did not
 change, so RC1 snapshots still parse, but the first comparison after upgrading reports an explanation-only change on
 every row decided by an HTTP rule. It has no access changes; accept it once with `-Dauthz.update=true`.
@@ -96,8 +113,53 @@ Snapshots are compared as **matrices, not text**. A tool upgrade that only chang
 1. **Access changes:** endpoints added or removed, and changed verdicts with the subject and old → new symbol. These
    are what a reviewer must look at.
 2. **Subject changes:** columns added or removed.
-3. **Explanation-only changes:** the same verdicts, decided by a different rule.
-4. **Note changes.**
+3. **Explanation changes:** a different Why text or handler label on an endpoint that is still there. With no access
+   change on the row, these are explanation-only changes: the same verdicts, explained differently.
+4. **Note changes:** notes added, removed or reordered, and a changed title.
 
 Any difference fails the snapshot test, because the file must stay an accurate record. The message groups the
 differences so the important ones come first.
+
+What is compared is the model a parser reads: title, notes (in order), subjects, and per row the endpoint, handler,
+verdicts and Why. What is not compared: the wording of the "Generated by" and legend lines, `\r\n` versus `\n`, and
+the endpoint source. A snapshot whose model equals the current matrix passes even if its text differs, and the file
+is then left as it is.
+
+## Compatibility
+
+Format 1 is the format written by 0.1.0-RC1 and every later version up to 0.1.0, and it is **frozen from 0.1.0**.
+
+**The promise.** Every later 0.x and 1.x version reads every format-1 snapshot, with the same meaning: the same
+endpoints, subjects, verdicts, handler labels, Why texts, notes and title. A format-1 file is never rejected, and never
+silently reinterpreted, by a newer tool. The frozen samples in
+`authz-snapshot-core/src/test/resources/format1/` (an RC1 file, an RC2 file and an edge-case file) are read by every
+build to hold this promise.
+
+**Models are compared, not text.** Upgrading the tool never fails a build because of layout or wording outside the
+table. It does fail when the *model* differs, and that includes a Why text that a newer version words differently: an
+explanation-only change is still a difference. It is reported in its own section, after the access changes (of which
+there are none in that case), and is accepted once with `-Dauthz.update=true`. Users met exactly this when upgrading
+from RC1 to RC2.
+
+**Not breaking** (stays format 1, no marker change):
+
+- New data in the existing places: new subject columns (more authorities, custom subjects), new rows, new notes, a
+  different title. These are content, and the parser already accepts any of them.
+- Rewording the "Generated by" line or the legend line. Parsers require both lines but never compare their text.
+- A different Why text (see above): a release-noted difference, not a format change.
+- Making the parser accept more, as long as it still accepts every format-1 file with the same meaning: for example
+  tolerating a UTF-8 byte order mark.
+
+**Breaking** (needs format 2, a parser that still reads format 1, and a migration note in the release notes):
+
+- Any new or optional line outside the notes and the table: a new header line, a line between the legend and the
+  notes, a footer. The format-1 parser rejects them, so a file with them would not be format 1.
+- A new column other than a subject column, or moving or renaming `Method`, `Path`, `Handler` or `Why`.
+- A new value in a closed vocabulary: a new verdict symbol, a new HTTP method, a new reserved subject label like
+  `anon`/`auth`, a new escape sequence.
+- Any change to the canonical order (rule 14), the cell syntax (rules 6, 7, 8, 11) or the custom-subjects line
+  (rule 9).
+- Storing something that is not stored today, such as the endpoint source.
+
+In short: a file that the 0.1.0 parser cannot read, or would read with another meaning, is not a format-1 file. If a
+writer needs to produce such a file, it writes `format=2`, and the parser keeps its format-1 path for good.
