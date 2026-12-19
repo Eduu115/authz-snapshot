@@ -42,13 +42,16 @@ import org.springframework.web.method.HandlerMethod;
  * <ol>
  *   <li>Endpoints come from {@link EndpointDiscovery}.
  *   <li>Subjects are {@code anon}, {@code auth} and every authority named in the HTTP rules and in the security
- *       annotations, with the role prefix applied. Roles that only exist through a role hierarchy cannot be enumerated;
+ *       annotations, with the role prefix applied. In annotations that includes values read from beans or static
+ *       fields, such as {@code hasRole(@roles.ADMIN)}. Roles that only exist through a role hierarchy cannot be enumerated;
  *       they still count when Spring evaluates a rule.
  *   <li>Each cell is {@code http ∧ method} with three-valued logic (§4.6): ✗ wins, then {@code !}, then {@code ?}.
  *   <li>A row discovery could not sample is {@code !} in every cell, with the reason in the Why column.
  * </ol>
  *
- * Nothing in the application runs: no controller, no service, no filter other than the authorization managers.
+ * No controller, service or filter body runs, other than the authorization managers. The only application code that
+ * can run is a property getter named in a security expression, such as {@code @roles.admin}, which is read the way
+ * Spring reads it.
  */
 public final class AuthzAnalyzer {
 
@@ -114,7 +117,9 @@ public final class AuthzAnalyzer {
         }
 
         AccessMatrix matrix = new AccessMatrix(title, subjects, notes, rows);
-        return new AnalysisResult(matrix, http.rules(), method.methodSecurityEnabled(), http.warnings(), facts);
+        List<String> warnings = new ArrayList<>(http.warnings());
+        warnings.addAll(method.warnings());
+        return new AnalysisResult(matrix, http.rules(), method.methodSecurityEnabled(), warnings, facts);
     }
 
     private static List<HandlerMethod> handlers(List<DiscoveredEndpoint> endpoints) {
