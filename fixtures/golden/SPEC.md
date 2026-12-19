@@ -69,9 +69,12 @@ Actuator: `management.endpoints.web.exposure.include=health,beans`, default base
   declared methods get rows.
 - **Handler labels:** `SimpleClassName#method` for MVC handlers. Actuator uses `actuator:<endpointId>`, and the
   discovery page uses `actuator:links`.
-- **Why column:** `http <chain>#<rule> <rule>` followed by ` · <method rule>` when method security applies.
-  - Chains are numbered `c1..cn` in `FilterChainProxy` order. Rules are numbered 1-based in their
-    `RequestMatcherDelegatingAuthorizationManager` mappings (one entry per pattern).
+- **Why column:** `http <chain> <matcher> <rule>` followed by ` · <method rule>` when method security applies, for
+  example `http c3 GET /api/items/** authenticated` or `http c3 any request authenticated`.
+  - Chains are numbered `c1..cn` in `FilterChainProxy` order. A rule is named by its matcher, not by its position, so
+    inserting a rule changes no other row. Rules are numbered 1-based in their
+    `RequestMatcherDelegatingAuthorizationManager` mappings (one entry per pattern), and the number appears only when
+    two rules of the same chain share a matcher: `http c3#6 /api/items/** permitAll`.
   - HTTP rules render as `permitAll`, `denyAll`, `authenticated`, `hasAnyAuthority(A, B)` (authorities sorted, prefix
     applied), `expr(<expression>)` or `custom(<SimpleClassName>)`.
   - A chain with no filters renders as `http c<n> no filters (web.ignoring)`.
@@ -84,7 +87,7 @@ Actuator: `management.endpoints.web.exposure.include=health,beans`, default base
 - **AZ003** applies to writes where the HTTP layer allows every subject and method security decides.
 - **AZ005** has no endpoint. Its target is the rule's matcher (`/api/typo/**`), not its position, so that inserting a rule
   does not change the baseline keys of other rules. Only rules sharing a matcher add `(c<n>)`, then `(c<n>#<rule>)`. The
-  message names the rule (`c3#8`). **Model change needed:** `Finding` must carry
+  message names the rule as the Why column does (`c3 /api/typo/**`). **Model change needed:** `Finding` must carry
   a `target` for findings that have no endpoint. Otherwise two dead rules share the baseline key `AZ005`.
 
 ## The oracle

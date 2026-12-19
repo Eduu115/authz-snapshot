@@ -49,8 +49,8 @@ class AuthzSnapshotExtensionTest {
 
             | Method | Path | Handler | anon | auth | ROLE_ADMIN | Why |
             |---|---|---|---|---|---|---|
-            | GET | /admin/stats | Controller#stats | ✗ | ✗ | ✓ | http c1#2 hasAnyAuthority(ROLE_ADMIN) |
-            | GET | /public/ping | Controller#ping | ✓ | ✓ | ✓ | http c1#1 permitAll |
+            | GET | /admin/stats | Controller#stats | ✗ | ✗ | ✓ | http c1 /admin/** hasAnyAuthority(ROLE_ADMIN) |
+            | GET | /public/ping | Controller#ping | ✓ | ✓ | ✓ | http c1 /public/** permitAll |
             """;
 
     /** Same model as {@link #EXPECTED}: only the prose of the intro differs. */
@@ -59,7 +59,8 @@ class AuthzSnapshotExtensionTest {
             "Edited intro text that carries no information.");
 
     /** A different model: anonymous may call the admin endpoint. */
-    private static final String DIFFERENT = EXPECTED.replace("| ✗ | ✗ | ✓ | http c1#2", "| ✓ | ✗ | ✓ | http c1#2");
+    private static final String DIFFERENT =
+            EXPECTED.replace("| ✗ | ✗ | ✓ | http c1 /admin/**", "| ✓ | ✗ | ✓ | http c1 /admin/**");
 
     private String previousCi;
     private String previousUpdate;

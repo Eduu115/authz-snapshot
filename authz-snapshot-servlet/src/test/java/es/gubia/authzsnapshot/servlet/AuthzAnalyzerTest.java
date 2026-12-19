@@ -113,11 +113,12 @@ class AuthzAnalyzerTest {
     void httpOnlyRowsTakeTheHttpVerdict() {
         AnalysisResult result = AuthzAnalyzer.analyze(context, "app");
 
-        assertThat(row(result, "GET /public/ping").explanation()).isEqualTo("http c1#1 permitAll");
+        assertThat(row(result, "GET /public/ping").explanation()).isEqualTo("http c1 /public/** permitAll");
         assertThat(row(result, "GET /public/ping").verdicts())
                 .isEqualTo(
                         Map.of(ANON, Verdict.ALLOW, AUTH, Verdict.ALLOW, ADMIN, Verdict.ALLOW, EDITOR, Verdict.ALLOW));
-        assertThat(row(result, "GET /admin/stats").explanation()).isEqualTo("http c1#2 hasAnyAuthority(ROLE_ADMIN)");
+        assertThat(row(result, "GET /admin/stats").explanation())
+                .isEqualTo("http c1 /admin/** hasAnyAuthority(ROLE_ADMIN)");
         assertThat(row(result, "GET /admin/stats").verdicts())
                 .isEqualTo(Map.of(ANON, Verdict.DENY, AUTH, Verdict.DENY, ADMIN, Verdict.ALLOW, EDITOR, Verdict.DENY));
     }
@@ -127,7 +128,8 @@ class AuthzAnalyzerTest {
         AnalysisResult result = AuthzAnalyzer.analyze(context, "app");
 
         AccessRow edit = row(result, "POST /docs/{id}");
-        assertThat(edit.explanation()).isEqualTo("http c1#3 authenticated · @PreAuthorize(hasRole('EDITOR'))");
+        assertThat(edit.explanation())
+                .isEqualTo("http c1 any request authenticated · @PreAuthorize(hasRole('EDITOR'))");
         // http denies anon; the method layer decides for the rest
         assertThat(edit.verdicts())
                 .isEqualTo(Map.of(ANON, Verdict.DENY, AUTH, Verdict.DENY, ADMIN, Verdict.DENY, EDITOR, Verdict.ALLOW));
@@ -150,7 +152,7 @@ class AuthzAnalyzerTest {
         assertThat(markdown)
                 .contains("| Method | Path | Handler | anon | auth | ROLE_ADMIN | ROLE_EDITOR | Why |")
                 .contains("| POST | /docs/{id} | Controller#edit | ✗ | ✗ | ✗ | ✓ | "
-                        + "http c1#3 authenticated · @PreAuthorize(hasRole('EDITOR')) |");
+                        + "http c1 any request authenticated · @PreAuthorize(hasRole('EDITOR')) |");
     }
 
     @Test

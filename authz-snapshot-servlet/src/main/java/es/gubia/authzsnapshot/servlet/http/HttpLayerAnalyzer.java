@@ -12,6 +12,7 @@ import es.gubia.authzsnapshot.servlet.internals.SecurityInternalsException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,10 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  * <h2>Wording of the explanation</h2>
  *
  * <ul>
- *   <li>{@code http c3#5 authenticated}: chain 3, rule 5, rendered as in the golden SPEC.
+ *   <li>{@code http c3 /api/** authenticated}: chain 3, the rule's matcher and the rule
+ *       ({@link HttpRule#explanation()}). The rule is named by its matcher, not its position, so inserting a rule
+ *       changes no other row's explanation. Only when two rules of one filter share a matcher is the rule number
+ *       added: {@code http c3#5 /api/** permitAll}.
  *   <li>{@code http c1 no filters (web.ignoring)}: the matching chain has no filters.
  *   <li>{@code http no chain matches}: no chain matches (or there is no {@code FilterChainProxy}). Spring then lets the
  *       request through unprotected.
@@ -230,15 +234,14 @@ public final class HttpLayerAnalyzer {
             } catch (RuntimeException e) {
                 warn("Matcher '" + rule.rule.matcher() + "' of " + rule.rule.label() + " failed for " + requestLine
                         + ": " + e);
-                return new Match(filter, rule, false, false, true, rule.rule.label() + " " + rule.rule.description());
+                return new Match(filter, rule, false, false, true, rule.rule.explanation());
             }
             if (matched) {
                 if (uncertain) {
                     warn("A matcher of chain c" + chain.number + " reads headers, parameters, media type or the "
                             + "address, which a synthetic request cannot reproduce: " + requestLine + " needs review.");
                 }
-                return new Match(
-                        filter, rule, false, false, uncertain, rule.rule.label() + " " + rule.rule.description());
+                return new Match(filter, rule, false, false, uncertain, rule.rule.explanation());
             }
         }
         if (uncertain) {
@@ -455,10 +458,30 @@ public final class HttpLayerAnalyzer {
                 index++;
                 rules.add(readRule(chain, index, mapping, internals));
             }
-            return new FilterView(filter, List.copyOf(rules), null);
+            return new FilterView(filter, markSharedMatchers(rules), null);
         } catch (SecurityInternalsException e) {
             return unreadable(chain, e.getMessage(), filter);
         }
+    }
+
+    /**
+     * Marks the rules whose matcher text another rule of the same filter also has, so that only they carry the rule
+     * number in their {@link HttpRule#reference()}.
+     */
+    private static List<RuleView> markSharedMatchers(List<RuleView> rules) {
+        Map<String, Integer> counts = new HashMap<>();
+        for (RuleView rule : rules) {
+            counts.merge(rule.rule.matcherText(), 1, Integer::sum);
+        }
+        List<RuleView> marked = new ArrayList<>();
+        for (RuleView rule : rules) {
+            if (counts.get(rule.rule.matcherText()) > 1) {
+                HttpRule shared = rule.rule.withSharedMatcher();
+                rule = new RuleView(shared, rule.matcher, rule.contentDependent, rule.kind, rule.analysis);
+            }
+            marked.add(rule);
+        }
+        return List.copyOf(marked);
     }
 
     private FilterView unreadable(int chain, String reason, AuthorizationFilter filter) {

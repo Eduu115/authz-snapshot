@@ -123,7 +123,7 @@ class ConfigurationRulesTest {
         assertThat(finding.severity()).isEqualTo(Severity.WARNING);
         assertThat(finding.location()).isNull();
         assertThat(finding.message())
-                .contains("c3#8 /api/typo/**")
+                .contains("c3 /api/typo/**")
                 .contains("hasAnyAuthority(ROLE_ADMIN)")
                 .contains("may be more permissive");
         assertThat(finding.remediation())
@@ -167,7 +167,7 @@ class ConfigurationRulesTest {
         assertThat(finding.targetIfAny()).contains("/index.html");
         assertThat(finding.message())
                 .startsWith(RuleCatalog.standard().find("AZ005").orElseThrow().shortDescription())
-                .contains("c1#1 /index.html (permitAll)")
+                .contains("c1 /index.html (permitAll)")
                 .contains("fails closed")
                 .contains("Static resources");
         assertThat(finding.remediation())
@@ -217,7 +217,7 @@ class ConfigurationRulesTest {
 
         assertThat(keys(before)).containsExactly("AZ005 /dead/**");
         assertThat(keys(after)).containsExactly("AZ005 /dead/**");
-        assertThat(after.get(0).message()).contains("c1#3 /dead/**");
+        assertThat(after.get(0).message()).contains("c1 /dead/**");
     }
 
     @Test

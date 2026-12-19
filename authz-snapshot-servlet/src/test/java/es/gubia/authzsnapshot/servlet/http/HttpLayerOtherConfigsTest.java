@@ -131,9 +131,9 @@ class HttpLayerOtherConfigsTest {
             HttpLayerResult open = analyzer.evaluate(request(servletContext, "GET", "/open/x"), SUBJECTS);
             HttpLayerResult other = analyzer.evaluate(request(servletContext, "GET", "/other"), SUBJECTS);
 
-            assertThat(open.explanation()).isEqualTo("http c1#1 permitAll");
+            assertThat(open.explanation()).isEqualTo("http c1 /open/** permitAll");
             assertThat(cells(open)).isEqualTo("✓✓✓✓✓✓");
-            assertThat(other.explanation()).isEqualTo("http c1#2 hasAnyAuthority(ROLE_ADMIN)");
+            assertThat(other.explanation()).isEqualTo("http c1 any request hasAnyAuthority(ROLE_ADMIN)");
             assertThat(cells(other)).isEqualTo("✗✗✓✗✗✗");
             assertThat(analyzer.warnings()).isEmpty();
         }

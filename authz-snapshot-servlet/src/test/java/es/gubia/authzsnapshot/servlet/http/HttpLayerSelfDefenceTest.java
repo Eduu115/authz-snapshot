@@ -91,7 +91,7 @@ class HttpLayerSelfDefenceTest {
 
         // Spring says ✓ for all six; the lie says ✗ for all six: never a ✓ or ✗ shown.
         assertThat(cells(result)).isEqualTo("!!!!!!");
-        assertThat(result.explanation()).isEqualTo("http c3#1 hasAnyAuthority(ROLE_NOBODY)");
+        assertThat(result.explanation()).isEqualTo("http c3 /public/** hasAnyAuthority(ROLE_NOBODY)");
         assertThat(analyzer.warnings()).anyMatch(w -> w.contains("disagree") && w.contains("/public/hello"));
     }
 
@@ -165,9 +165,9 @@ class HttpLayerSelfDefenceTest {
         HttpLayerResult staff = analyzer.evaluate(request(servletContext, "GET", "/staff/x"), SUBJECTS);
         HttpLayerResult permitAll = analyzer.evaluate(request(servletContext, "GET", "/public/hello"), SUBJECTS);
 
-        assertThat(staff.explanation()).isEqualTo("http c3#7 unreadable");
+        assertThat(staff.explanation()).isEqualTo("http c3 /staff/** unreadable");
         assertThat(cells(staff)).isEqualTo("✗✗✓✗✓✗");
-        assertThat(permitAll.explanation()).isEqualTo("http c3#1 permitAll");
+        assertThat(permitAll.explanation()).isEqualTo("http c3 /public/** permitAll");
         assertThat(analyzer.warnings()).anyMatch(w -> w.contains("c3#7") && w.contains("authorities was renamed"));
     }
 

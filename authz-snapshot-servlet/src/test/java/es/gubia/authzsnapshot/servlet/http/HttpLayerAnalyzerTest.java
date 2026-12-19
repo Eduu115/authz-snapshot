@@ -59,88 +59,88 @@ class HttpLayerAnalyzerTest {
 
     @Test
     void securityMatcherChainIsSelectedBeforeTheDefaultOne() {
-        expect("GET", "/admin/stats", "http c2#1 hasAnyAuthority(ROLE_ADMIN)", "✗✗✓✗✗✗");
+        expect("GET", "/admin/stats", "http c2 any request hasAnyAuthority(ROLE_ADMIN)", "✗✗✓✗✗✗");
     }
 
     @Test
     void defaultChainTakesEverythingElse() {
-        expect("GET", "/other/thing", "http c3#16 authenticated", "✗✓✓✓✓✓");
+        expect("GET", "/other/thing", "http c3 any request authenticated", "✗✓✓✓✓✓");
     }
 
     // --- every rule kind ---------------------------------------------------------------------------------------
 
     @Test
     void permitAll() {
-        expect("GET", "/public/hello", "http c3#1 permitAll", "✓✓✓✓✓✓");
+        expect("GET", "/public/hello", "http c3 /public/** permitAll", "✓✓✓✓✓✓");
     }
 
     @Test
     void denyAll() {
-        expect("GET", "/locked/x", "http c3#2 denyAll", "✗✗✗✗✗✗");
+        expect("GET", "/locked/x", "http c3 /locked/** denyAll", "✗✗✗✗✗✗");
     }
 
     @Test
     void authenticatedIsFalseForAnonymousOnly() {
-        expect("GET", "/me/x", "http c3#3 authenticated", "✗✓✓✓✓✓");
+        expect("GET", "/me/x", "http c3 /me/** authenticated", "✗✓✓✓✓✓");
     }
 
     @Test
     void fullyAuthenticated() {
-        expect("GET", "/fully/x", "http c3#4 fullyAuthenticated", "✗✓✓✓✓✓");
+        expect("GET", "/fully/x", "http c3 /fully/** fullyAuthenticated", "✗✓✓✓✓✓");
     }
 
     @Test
     void anonymousIsAllowedForAnonymousOnly() {
-        expect("GET", "/anon/x", "http c3#5 anonymous", "✓✗✗✗✗✗");
+        expect("GET", "/anon/x", "http c3 /anon/** anonymous", "✓✗✗✗✗✗");
     }
 
     @Test
     void rememberMeIsNeverTrueForTheSyntheticCallers() {
-        expect("GET", "/rm/x", "http c3#6 rememberMe", "✗✗✗✗✗✗");
+        expect("GET", "/rm/x", "http c3 /rm/** rememberMe", "✗✗✗✗✗✗");
     }
 
     @Test
     void hasAnyRoleIsSortedPrefixedAndAppliesTheRoleHierarchy() {
         // ADMIN > TEACHER > STUDENT. Required: TEACHER or ADMIN. STUDENT is below both.
-        expect("GET", "/staff/x", "http c3#7 hasAnyAuthority(ROLE_ADMIN, ROLE_TEACHER)", "✗✗✓✗✓✗");
+        expect("GET", "/staff/x", "http c3 /staff/** hasAnyAuthority(ROLE_ADMIN, ROLE_TEACHER)", "✗✗✓✗✓✗");
     }
 
     @Test
     void hasAuthorityHasNoPrefix() {
-        expect("GET", "/scope/x", "http c3#8 hasAnyAuthority(SCOPE_x)", "✗✗✗✗✗✓");
+        expect("GET", "/scope/x", "http c3 /scope/** hasAnyAuthority(SCOPE_x)", "✗✗✗✗✗✓");
     }
 
     @Test
     void roleHierarchyOfTheManagerGivesAdminTheTeacherRole() {
-        expect("GET", "/team/x", "http c3#15 hasAnyAuthority(ROLE_TEACHER)", "✗✗✓✗✓✗");
+        expect("GET", "/team/x", "http c3 /team/** hasAnyAuthority(ROLE_TEACHER)", "✗✗✓✗✓✗");
     }
 
     @Test
     void methodSpecificRuleOnlyMatchesItsMethod() {
-        expect("POST", "/post/x", "http c3#14 hasAnyAuthority(ROLE_ADMIN)", "✗✗✓✗✗✗");
+        expect("POST", "/post/x", "http c3 POST /post/** hasAnyAuthority(ROLE_ADMIN)", "✗✗✓✗✗✗");
         // GET falls through to anyRequest().authenticated().
-        expect("GET", "/post/x", "http c3#16 authenticated", "✗✓✓✓✓✓");
+        expect("GET", "/post/x", "http c3 any request authenticated", "✗✓✓✓✓✓");
     }
 
     @Test
     void webExpressionWithRequestDependentTermIsConditionalExceptWhereCertain() {
         // hasRole('ADMIN') or request.method == 'GET': ADMIN is certain, the rest depends on the request.
-        expect("GET", "/expr/x", "http c3#9 expr(hasRole('ADMIN') or request.method == 'GET')", "??✓???");
+        expect("GET", "/expr/x", "http c3 /expr/** expr(hasRole('ADMIN') or request.method == 'GET')", "??✓???");
     }
 
     @Test
     void webExpressionUsesTheRoleHierarchyOfItsOwnHandler() {
-        expect("GET", "/expr2/x", "http c3#10 expr(hasRole('STUDENT'))", "✗✗✓✓✓✗");
+        expect("GET", "/expr2/x", "http c3 /expr2/** expr(hasRole('STUDENT'))", "✗✗✓✓✓✗");
     }
 
     @Test
     void ipAddressIsConditional() {
-        expect("GET", "/ip/x", "http c3#11 custom(IpAddressAuthorizationManager)", "??????");
+        expect("GET", "/ip/x", "http c3 /ip/** custom(IpAddressAuthorizationManager)", "??????");
     }
 
     @Test
     void lambdaManagerIsConditional() {
-        expect("GET", "/custom/x", "http c3#12 custom(lambda)", "??????");
+        expect("GET", "/custom/x", "http c3 /custom/** custom(lambda)", "??????");
     }
 
     @Test
@@ -149,7 +149,7 @@ class HttpLayerAnalyzerTest {
         HttpLayerResult result = analyzer.evaluate(request(servletContext, "GET", "/boom/x"), SUBJECTS);
 
         assertThat(cells(result)).isEqualTo("!!!!!!");
-        assertThat(result.explanation()).isEqualTo("http c3#13 custom(lambda)");
+        assertThat(result.explanation()).isEqualTo("http c3 /boom/** custom(lambda)");
         assertThat(analyzer.warnings()).anyMatch(w -> w.contains("threw") && w.contains("boom"));
     }
 

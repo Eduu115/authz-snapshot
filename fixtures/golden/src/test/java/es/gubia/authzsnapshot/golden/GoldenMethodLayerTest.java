@@ -171,7 +171,7 @@ class GoldenMethodLayerTest {
                 assertThat(combined.symbol())
                         .as("%s as %s: http [%s] and method", row.label(), COLUMNS.get(i), httpRule)
                         .isEqualTo(row.cells().get(COLUMNS.get(i)));
-                if (httpRule.endsWith("c3#6 permitAll")) {
+                if (httpRule.endsWith("c3 /api/items/** permitAll")) {
                     assertThat(row.cells().get(COLUMNS.get(i)))
                             .as("%s as %s: permitAll leaves the method layer alone", row.label(), COLUMNS.get(i))
                             .isEqualTo(fromLetter(method.charAt(i)).symbol());
@@ -246,10 +246,10 @@ class GoldenMethodLayerTest {
     /** The HTTP rules that appear in front of a method rule, written by hand from SPEC.md. */
     private static Verdict httpVerdict(String rule, String column) {
         return switch (rule) {
-            case "http c3#6 permitAll" -> Verdict.ALLOW;
-            case "http c3#5 authenticated", "http c3#9 authenticated" ->
+            case "http c3 /api/items/** permitAll" -> Verdict.ALLOW;
+            case "http c3 GET /api/items/** authenticated", "http c3 any request authenticated" ->
                 column.equals("anon") ? Verdict.DENY : Verdict.ALLOW;
-            case "http c3#7 expr(hasAuthority('SCOPE_reports'))" ->
+            case "http c3 /api/reports/** expr(hasAuthority('SCOPE_reports'))" ->
                 column.equals("SCOPE_reports") ? Verdict.ALLOW : Verdict.DENY;
             default -> throw new IllegalArgumentException("no hand-written HTTP rule for: " + rule);
         };
