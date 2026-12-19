@@ -39,6 +39,11 @@ patterns that usually hide a bug, such as a write on `/{id}` that only checks a 
 In a Spring Boot service, with no database, broker or cache running and no hand-written mocks:
 
 ```java
+import es.gubia.authzsnapshot.core.model.Severity;
+import es.gubia.authzsnapshot.junit.AuthzReport;
+import es.gubia.authzsnapshot.junit.slice.AuthzSnapshotTest;
+import org.junit.jupiter.api.Test;
+
 @AuthzSnapshotTest
 class AccessControlTest {
     @Test
@@ -58,6 +63,11 @@ If you already have a test that starts the context (`@SpringBootTest`, or `@WebM
 imported), use `@AuthzSnapshot` on it instead:
 
 ```java
+import es.gubia.authzsnapshot.junit.AuthzReport;
+import es.gubia.authzsnapshot.junit.AuthzSnapshot;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
 @SpringBootTest
 @AuthzSnapshot
 class AccessControlTest {
@@ -139,6 +149,17 @@ Only on `@AuthzSnapshotTest`:
 | `scan` | `SECURITY` | `ALL` scans every component, not only web and security types. |
 | `keep` | none | Components to keep with `SECURITY` scan, e.g. a bean your security rules need for real. |
 | `classes`, `properties` | | Passed to `@SpringBootTest`. |
+
+## The matrix is your test context
+
+The snapshot describes the application context the test starts, which is not always the one you deploy:
+
+- **Test configuration wins.** A `src/test/resources/application.yml` (or `config/application.yml`) hides the file of
+  the same name in `src/main/resources`. If it changes security properties, the actuator base path or the exposed
+  endpoints, the matrix shows the test values. JHipster apps, for example, get `/actuator` in the snapshot while
+  production serves `/management`. Pass the production values with `properties` or a profile when they matter.
+- **Test controllers get rows.** Controllers under `src/test/java` are found by component scanning like any other.
+  Leave them out with `excludePaths`, for example `@AuthzSnapshotTest(excludePaths = "/api/test-only/**")`.
 
 ## What it does not see
 
