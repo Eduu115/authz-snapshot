@@ -39,7 +39,7 @@ class WriteAccessRulesTest {
         for (int i = 0; i < COLUMNS.size(); i++) {
             verdicts.put(COLUMNS.get(i), cells[i]);
         }
-        return new AccessRow(Endpoint.mvc(method, path, "C#m"), verdicts, "http c1#1 rule");
+        return new AccessRow(Endpoint.mvc(method, path, "C#m"), verdicts, "http c1 /api/** rule");
     }
 
     private static RowFacts facts(AccessRow row, TreeMap<Subject, Verdict> http, boolean methodRules) {
@@ -97,7 +97,7 @@ class WriteAccessRulesTest {
         assertThat(f.message())
                 .contains("ROLE_TEACHER")
                 .doesNotContain("ROLE_ADMIN,")
-                .contains("http c1#1 rule");
+                .contains("http c1 /api/** rule");
         assertThat(f.remediation()).contains("ownership");
         assertThat(f.location()).isNull();
     }
@@ -177,7 +177,7 @@ class WriteAccessRulesTest {
         Finding f = findings.get(0);
         assertThat(f.baselineKey()).isEqualTo("AZ002 POST /public/feedback");
         assertThat(f.severity()).isEqualTo(Severity.ERROR);
-        assertThat(f.message()).contains("anon").contains("http c1#1 rule");
+        assertThat(f.message()).contains("anon").contains("http c1 /api/** rule");
         assertThat(f.remediation()).contains("Require authentication");
     }
 
@@ -217,7 +217,7 @@ class WriteAccessRulesTest {
         Finding f = findings.get(0);
         assertThat(f.baselineKey()).isEqualTo("AZ003 POST /items");
         assertThat(f.severity()).isEqualTo(Severity.INFO);
-        assertThat(f.message()).contains("http c1#1 rule");
+        assertThat(f.message()).contains("http c1 /api/** rule");
         assertThat(f.remediation()).contains("HTTP-level rule");
     }
 
