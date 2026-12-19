@@ -181,6 +181,19 @@ class HttpLayerAnalyzerTest {
     }
 
     @Test
+    void springProjectFiltersAreNotCustomButApplicationsUnderOrgSpringframeworkAre() {
+        assertThat(HttpLayerAnalyzer.isSpringFilter("org.springframework.security.web.csrf.CsrfFilter"))
+                .isTrue();
+        assertThat(HttpLayerAnalyzer.isSpringFilter("org.springframework.web.filter.CorsFilter"))
+                .isTrue();
+        assertThat(HttpLayerAnalyzer.isSpringFilter("org.springframework.session.web.http.SessionRepositoryFilter"))
+                .isTrue();
+        assertThat(HttpLayerAnalyzer.isSpringFilter("org.springframework.samples.petclinic.web.TenantFilter"))
+                .isFalse();
+        assertThat(HttpLayerAnalyzer.isSpringFilter("com.example.AuditFilter")).isFalse();
+    }
+
+    @Test
     void healthyAnalysisHasNoWarnings() {
         HttpLayerAnalyzer analyzer = new HttpLayerAnalyzer(context);
         analyzer.evaluate(request(servletContext, "GET", "/public/hello"), SUBJECTS);
