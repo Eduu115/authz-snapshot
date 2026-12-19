@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "accepted": [
+    {
+      "finding": "AZ001 PUT /api/items/{id}",
+      "justification": "Teachers and admins may edit any item; ownership is not a concept for items."
+    },
+    {
+      "finding": "AZ002 POST /public/feedback",
+      "justification": "Public feedback form. Rate limited per IP by the gateway."
+    },
+    {
+      "finding": "AZ003 DELETE /api/items/{id}",
+      "justification": "Method security is the single source of truth for /api/items writes."
+    },
+    {
+      "finding": "AZ003 PATCH /api/items/{id}/publish",
+      "justification": "Method security is the single source of truth for /api/items writes."
+    },
+    {
+      "finding": "AZ003 POST /api/items",
+      "justification": "Method security is the single source of truth for /api/items writes."
+    },
+    {
+      "finding": "AZ003 PUT /api/items/{id}",
+      "justification": "Method security is the single source of truth for /api/items writes."
+    },
+    {
+      "finding": "AZ004",
+      "justification": "Kept from an older configuration: method security is enabled in every deployed profile."
+    },
+    {
+      "finding": "AZ005 /api/typo/**",
+      "justification": "Defensive rule for the typo endpoints that only exist in the legacy profile."
+    }
+  ]
+}
