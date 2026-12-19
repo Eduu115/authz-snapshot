@@ -30,8 +30,9 @@ import org.springframework.core.annotation.AliasFor;
  *   <li>Infrastructure auto-configuration (data sources, JPA, Kafka, Redis, caches, Flyway and the like) is switched
  *       off, so nothing tries to connect anywhere.
  *   <li>With the default {@link Scan#SECURITY}, component scanning keeps only what the analysis can need: controllers
- *       and advice, servlet filters, Spring Security and MVC types, and the configuration that enables or declares
- *       them. Services, repositories, listeners and runners are not loaded.
+ *       and advice, servlet filters, Spring Security and MVC types, the configuration that enables or declares them,
+ *       and the components a method security expression reads, such as {@code roles} in
+ *       {@code @PreAuthorize("hasRole(@roles.ADMIN)")}. Services, repositories, listeners and runners are not loaded.
  *   <li>Every dependency that is still missing is replaced by a Mockito mock (a constructor argument, an
  *       {@code @Autowired} field, a {@code @Bean} method parameter), {@code @Value("${missing}")} gets a harmless
  *       default of its type, and a missing {@code List<X>}, {@code Set<X>} or {@code Map<String, X>} is empty. A mock
@@ -103,7 +104,9 @@ public @interface AuthzSnapshotTest {
 
     /**
      * Components kept by the scan even though they are not web or security types, for example a bean that the
-     * security configuration needs for real. Only meaningful with {@link Scan#SECURITY}.
+     * security configuration needs for real, or one that only an HTTP {@code access(...)} rule reads. Components that a
+     * {@code @PreAuthorize}, {@code @PostAuthorize}, {@code @PreFilter} or {@code @PostFilter} expression reads
+     * ({@code @roles.ADMIN}) are kept without being listed here. Only meaningful with {@link Scan#SECURITY}.
      */
     Class<?>[] keep() default {};
 
