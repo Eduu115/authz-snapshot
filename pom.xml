@@ -7,7 +7,7 @@
   <!-- groupId is declared only here; modules inherit it. Published coordinates are permanent. -->
   <groupId>es.gubia</groupId>
   <artifactId>authz-snapshot-parent</artifactId>
-  <version>0.1.0-RC2</version>
+  <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>authz-snapshot</name>

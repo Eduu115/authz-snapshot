@@ -5,7 +5,7 @@ Servlet/MVC applications. It computes which subject can call each endpoint: anon
 role. It stores that matrix as a Markdown file in git. When a change alters access, the diff shows it in code review and
 the build fails until someone accepts it.
 
-> Status: release candidate `0.1.0-RC1` is on Maven Central. See [Install](#install).
+> Status: release candidate `0.1.0-RC2` is on Maven Central. See [Install](#install).
 
 | Method | Path | Handler | anon | auth | ROLE_ADMIN | ROLE_TEACHER | Why |
 |---|---|---|:-:|:-:|:-:|:-:|---|
@@ -208,12 +208,12 @@ Known limits of 0.1:
 <dependency>
   <groupId>es.gubia</groupId>
   <artifactId>authz-snapshot-junit</artifactId>
-  <version>0.1.0-RC1</version>
+  <version>0.1.0-RC2</version>
   <scope>test</scope>
 </dependency>
 ```
 
-Gradle: `testImplementation("es.gubia:authz-snapshot-junit:0.1.0-RC1")`.
+Gradle: `testImplementation("es.gubia:authz-snapshot-junit:0.1.0-RC2")`.
 
 To try unreleased changes from `main`, build and install it locally (`./mvnw -B install -DskipTests`) and use
 `0.1.0-SNAPSHOT`.
