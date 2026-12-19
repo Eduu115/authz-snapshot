@@ -30,7 +30,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
  *
  * <p>Findings (design §7): {@link AuthzReport#assertNoFindings} fails on findings at or above a severity that are not
  * accepted in the baseline file. Every analysis also writes {@code authz-report.json} and {@code authz.sarif} (for
- * GitHub code scanning) to the report directory.
+ * GitHub code scanning) to the report directory, and prints its warnings (what makes a cell {@code !}) once to the
+ * console as {@code [authz-snapshot] WARNING: ...}.
  *
  * <p>Snapshot flow:
  *

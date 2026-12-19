@@ -52,7 +52,10 @@ public final class AuthzSnapshotExtension implements ParameterResolver {
                                         AuthzAnalyzer.analyze(
                                                 context, key.settings().toOptions()),
                                         key.settings());
-                                new AuthzReport(created.result(), created.settings(), message -> {}).writeReports();
+                                AuthzReport report =
+                                        new AuthzReport(created.result(), created.settings(), message -> {});
+                                report.writeReports();
+                                report.printWarnings();
                                 return created;
                             },
                             Analysis.class);
