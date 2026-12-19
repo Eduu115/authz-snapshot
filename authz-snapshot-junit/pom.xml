@@ -19,7 +19,6 @@
     <jakarta-servlet.version>6.1.0</jakarta-servlet.version>
     <!-- The slice compiles against the oldest Boot line it supports and is exercised on 4.x by fixtures/automock. -->
     <spring-boot.version>3.5.16</spring-boot.version>
-    <mockito.version>5.20.0</mockito.version>
   </properties>
 
   <dependencies>
