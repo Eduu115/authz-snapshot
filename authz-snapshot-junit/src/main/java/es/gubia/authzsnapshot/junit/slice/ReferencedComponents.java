@@ -191,7 +191,8 @@ final class ReferencedComponents {
             Set<String> classNames = new LinkedHashSet<>();
             for (String name : registry.getBeanDefinitionNames()) {
                 BeanDefinition definition = registry.getBeanDefinition(name);
-                if (!(definition instanceof AnnotatedBeanDefinition annotated)) {
+                if (!(definition instanceof AnnotatedBeanDefinition annotated)
+                        || definition.getRole() == BeanDefinition.ROLE_INFRASTRUCTURE) {
                     continue;
                 }
                 if (definition.getBeanClassName() != null) {
@@ -207,7 +208,8 @@ final class ReferencedComponents {
             }
             List<Class<?>> types = new ArrayList<>();
             for (String className : classNames) {
-                if (className.startsWith("java.") || className.startsWith("org.springframework.")) {
+                // No package test beyond the JDK: applications live in org.springframework too (spring-petclinic-rest).
+                if (className.startsWith("java.")) {
                     continue;
                 }
                 try {
