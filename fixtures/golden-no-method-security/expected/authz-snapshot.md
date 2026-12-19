@@ -7,6 +7,6 @@ Legend: ✓ allowed · ✗ denied · ? depends on arguments or identity · ! nee
 
 | Method | Path | Handler | anon | auth | ROLE_ADMIN | ROLE_EDITOR | Why |
 |---|---|---|---|---|---|---|---|
-| GET | /api/reports | ReportController#list | ✗ | ✓ | ✓ | ✓ | http c1#2 authenticated |
-| POST | /api/reports | ReportController#create | ✗ | ✓ | ✓ | ✓ | http c1#2 authenticated |
-| GET | /public/hello | PublicController#hello | ✓ | ✓ | ✓ | ✓ | http c1#1 permitAll |
+| GET | /api/reports | ReportController#list | ✗ | ✓ | ✓ | ✓ | http c1 any request authenticated |
+| POST | /api/reports | ReportController#create | ✗ | ✓ | ✓ | ✓ | http c1 any request authenticated |
+| GET | /public/hello | PublicController#hello | ✓ | ✓ | ✓ | ✓ | http c1 /public/** permitAll |
