@@ -45,9 +45,8 @@ patterns that usually hide a bug, such as a write on `/{id}` that only checks a 
 In a Spring Boot service, with no database, broker or cache running and no hand-written mocks:
 
 ```java
-import es.gubia.authzsnapshot.core.model.Severity;
 import es.gubia.authzsnapshot.junit.AuthzReport;
-import es.gubia.authzsnapshot.junit.slice.AuthzSnapshotTest;
+import es.gubia.authzsnapshot.junit.AuthzSnapshotTest;
 import org.junit.jupiter.api.Test;
 
 @AuthzSnapshotTest
@@ -55,7 +54,7 @@ class AccessControlTest {
     @Test
     void accessMatrixIsReviewed(AuthzReport report) {
         report.assertMatchesSnapshot();
-        report.assertNoFindings(Severity.WARNING);
+        report.assertNoWarnings();
     }
 }
 ```
@@ -93,7 +92,7 @@ class AccessControlTest {
 | The matrix changed | The test fails with a readable diff. The new snapshot is written next to the old one as `authz-snapshot.new.md`. |
 | You accept the change | Run the tests with `-Dauthz.update=true` and commit the file. |
 | CI (`CI=true`), snapshot missing or different | The test fails. Nothing is created or rewritten. |
-| Only formatting changed (new tool version) | The test passes: models are compared, not text. |
+| Only formatting changed (new tool version) | The test passes: models are compared, not text. A reworded Why column is still a difference: it fails once as an explanation-only change. |
 
 The *Why* column names each HTTP rule by its filter chain and matcher (`http c3 /api/items/** permitAll`), not by its
 position, so inserting a rule changes only the rows whose access it changes. The rule number is added only when two
@@ -114,8 +113,9 @@ artifact.
 | AZ006 | error | A sensitive actuator endpoint (`env`, `heapdump`, `beans`, `configprops`, `loggers`...) open to anonymous or any authenticated user. |
 | AZ007 | warning | An endpoint with no security filter chain (`web.ignoring()` or no chain matches). |
 
-`report.assertNoFindings(Severity.WARNING)` fails on findings at that level or above. Accept an intended finding in
-`authz-baseline.json`, with a mandatory justification. The failure message prints the entry to paste:
+`report.assertNoWarnings()` fails on warning and error findings; `report.assertNoErrors()` fails on errors only. For
+other levels, `report.assertNoFindings(Severity.INFO)` (`es.gubia.authzsnapshot.core.model.Severity`) fails on findings
+at that level or above. Accept an intended finding in `authz-baseline.json`, with a mandatory justification. The failure message prints the entry to paste:
 
 ```json
 {
@@ -135,6 +135,10 @@ Upload the SARIF file to GitHub code scanning and findings appear on the control
   with:
     sarif_file: target/authz.sarif
 ```
+
+File formats: [snapshot](docs/snapshot-format.md), [baseline](docs/baseline-format.md) and
+[reports](docs/report-format.md). Format 1 is frozen from 0.1.0: every later 0.x/1.x version reads files written by
+0.1.0.
 
 ## Configuration
 
@@ -221,7 +225,19 @@ To try unreleased changes from `main`, build and install it locally (`./mvnw -B 
 Requirements: Java 17+, Spring Security 6.5 or 7.x (Spring Boot 3.5 or 4.x), JUnit Jupiter 5.14+ or 6. Spring, Spring
 Boot and Mockito are `provided`: the library uses the versions your application already has.
 
-### Upgrading from 0.1.0-RC1
+### Upgrading from 0.1.0-RC1 or RC2
+
+`@AuthzSnapshotTest` moved to the package of `@AuthzSnapshot` and `AuthzReport`. Change one import:
+
+```diff
+-import es.gubia.authzsnapshot.junit.slice.AuthzSnapshotTest;
++import es.gubia.authzsnapshot.junit.AuthzSnapshotTest;
+```
+
+`report.assertNoFindings(Severity.WARNING)` still works. `report.assertNoWarnings()` does the same without importing
+`Severity`, and `report.assertNoErrors()` is `assertNoFindings(Severity.ERROR)`.
+
+### Also when upgrading from 0.1.0-RC1
 
 RC1 named HTTP rules by position (`http c3#5 authenticated`); later versions name them by matcher
 (`http c3 GET /api/items/** authenticated`). The first run after upgrading reports explanation-only changes on every row
@@ -231,6 +247,18 @@ decided by an HTTP rule, with no access changes. Check that the diff lists no ac
 With `@AuthzSnapshotTest`, components read by method security expressions (`hasRole(@roles.ADMIN)`) are now part of
 the slice. Rules that were `!` or `?` because of such a bean get their role columns and ✓/✗ cells: review the diff and
 accept it the same way. A `keep` entry that was only there for such a component can go.
+
+## API stability
+
+From 0.1.0, the API is the package `es.gubia.authzsnapshot.junit`: `@AuthzSnapshotTest` and `@AuthzSnapshot` with
+their attributes, and the `assert` methods of `AuthzReport`, plus the file formats documented in [docs/](docs/)
+(snapshot, baseline, properties and reports). A test needs no other import from this library; the one exception is
+`es.gubia.authzsnapshot.core.model.Severity`, the parameter of `assertNoFindings(Severity)`, which is stable too.
+
+Everything else may change in any release, even a patch: the packages under `es.gubia.authzsnapshot.core`,
+`es.gubia.authzsnapshot.servlet` and `es.gubia.authzsnapshot.junit.slice`, whose types are public only because the
+modules call each other, and the `AuthzReport` methods that return their types (`result()`, `matrix()`, `findings()`,
+`baselineResult()`), which are there for tooling.
 
 ## Building
 

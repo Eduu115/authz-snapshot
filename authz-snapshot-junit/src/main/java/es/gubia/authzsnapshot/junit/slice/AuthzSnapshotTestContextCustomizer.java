@@ -1,5 +1,6 @@
 package es.gubia.authzsnapshot.junit.slice;
 
+import es.gubia.authzsnapshot.junit.AuthzSnapshotTest;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;

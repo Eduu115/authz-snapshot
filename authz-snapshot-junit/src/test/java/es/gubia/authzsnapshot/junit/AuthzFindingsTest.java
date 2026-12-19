@@ -32,7 +32,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 /**
- * Findings through the extension: {@code assertNoFindings}, the baseline file, trusted authorities and the JSON and
+ * Findings through the extension: {@code assertNoErrors}, {@code assertNoWarnings}, {@code assertNoFindings}, the
+ * baseline file, trusted authorities and the JSON and
  * SARIF reports. Each scenario has its own directory under {@code target/authz-findings}, recreated per test.
  */
 class AuthzFindingsTest {
@@ -278,7 +279,7 @@ class AuthzFindingsTest {
     static class NoBaseline {
         @Test
         void check(AuthzReport report) {
-            report.assertNoFindings(Severity.ERROR);
+            report.assertNoErrors();
         }
     }
 
@@ -292,7 +293,7 @@ class AuthzFindingsTest {
 
         @Test
         void check(AuthzReport report) {
-            report.assertNoFindings(Severity.ERROR);
+            report.assertNoErrors();
         }
     }
 
@@ -304,7 +305,7 @@ class AuthzFindingsTest {
     static class AcceptedWarnings {
         @Test
         void check(AuthzReport report) {
-            report.assertNoFindings(Severity.WARNING);
+            report.assertNoWarnings();
         }
     }
 

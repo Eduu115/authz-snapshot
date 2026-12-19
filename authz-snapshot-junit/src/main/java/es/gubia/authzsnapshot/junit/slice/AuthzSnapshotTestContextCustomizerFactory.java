@@ -1,5 +1,6 @@
 package es.gubia.authzsnapshot.junit.slice;
 
+import es.gubia.authzsnapshot.junit.AuthzSnapshotTest;
 import java.util.List;
 import org.springframework.test.context.ContextConfigurationAttributes;
 import org.springframework.test.context.ContextCustomizer;
