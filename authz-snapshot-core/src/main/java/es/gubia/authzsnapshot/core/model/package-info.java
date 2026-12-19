@@ -6,5 +6,7 @@
  *
  * <p><strong>Internal.</strong> The public types here are public only because the modules of this library call each
  * other. They are not API and may change or disappear in any release. Tests use {@code es.gubia.authzsnapshot.junit}.
+ * The one exception is {@link es.gubia.authzsnapshot.core.model.Severity}, the parameter of
+ * {@code AuthzReport.assertNoFindings(Severity)}, which is stable.
  */
 package es.gubia.authzsnapshot.core.model;
