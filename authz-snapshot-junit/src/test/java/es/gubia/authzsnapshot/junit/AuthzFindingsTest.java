@@ -41,10 +41,14 @@ class AuthzFindingsTest {
 
     /**
      * Written by hand from {@link App}: an anonymous write (AZ002, error), an EDITOR write on an id without an ownership
-     * check (AZ001, warning) and a dead rule (AZ005, warning).
+     * check (AZ001, warning), a dead rule that restricts access (AZ005, warning) and a dead permitAll rule for static
+     * files (AZ005, info).
      */
-    private static final List<String> EXPECTED_FINDINGS =
-            List.of("AZ001 PUT /items/{id} WARNING", "AZ002 POST /public/feedback ERROR", "AZ005 /typo/** WARNING");
+    private static final List<String> EXPECTED_FINDINGS = List.of(
+            "AZ001 PUT /items/{id} WARNING",
+            "AZ002 POST /public/feedback ERROR",
+            "AZ005 /*.js INFO",
+            "AZ005 /typo/** WARNING");
 
     private String previousCi;
     private String previousUpdate;
@@ -98,7 +102,8 @@ class AuthzFindingsTest {
                 .contains("2 authz findings at or above WARNING")
                 .contains("AZ001 PUT /items/{id}")
                 .contains("AZ005 /typo/**")
-                .doesNotContain("AZ002");
+                .doesNotContain("AZ002")
+                .doesNotContain("/*.js");
     }
 
     @Test
@@ -149,7 +154,8 @@ class AuthzFindingsTest {
                 .contains("/items/{id}");
         assertThat(Files.readString(sarif, StandardCharsets.UTF_8))
                 .contains("\"version\": \"2.1.0\"")
-                .contains("AZ002");
+                .contains("AZ002")
+                .contains("\"level\": \"note\"");
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------------
@@ -220,6 +226,8 @@ class AuthzFindingsTest {
                             .permitAll()
                             .requestMatchers("/typo/**")
                             .hasRole("ADMIN")
+                            .requestMatchers("/*.js")
+                            .permitAll()
                             .anyRequest()
                             .authenticated())
                     .csrf(csrf -> csrf.disable());

@@ -111,7 +111,7 @@ class ConfigurationRulesTest {
     void az005ReportsARuleThatDecidesNoRowWithItsTarget() {
         List<Finding> findings = apply(analysis()
                 .rule(3, 7, "/api/reports/**")
-                .rule(3, 8, "/api/typo/**")
+                .rule(3, 8, "/api/typo/**", "hasAnyAuthority(ROLE_ADMIN)")
                 .mvc("/api/reports/summary", "R#s", false, "c3#7")
                 .build());
 
@@ -122,7 +122,70 @@ class ConfigurationRulesTest {
         assertThat(finding.endpoint()).isNull();
         assertThat(finding.severity()).isEqualTo(Severity.WARNING);
         assertThat(finding.location()).isNull();
-        assertThat(finding.message()).contains("c3#8 /api/typo/**").contains("permitAll");
+        assertThat(finding.message())
+                .contains("c3#8 /api/typo/**")
+                .contains("hasAnyAuthority(ROLE_ADMIN)")
+                .contains("may be more permissive");
+        assertThat(finding.remediation())
+                .isEqualTo(RuleCatalog.standard().find("AZ005").orElseThrow().help());
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "denyAll",
+                "authenticated",
+                "fullyAuthenticated",
+                "hasAnyAuthority(ROLE_ADMIN)",
+                "hasAllAuthorities(A, B)",
+                "expr(hasRole('ADMIN'))",
+                "custom(OwnerAuthorizationManager)",
+                "unreadable"
+            })
+    void az005DeadRuleThatRestrictsAccessIsAWarning(String description) {
+        List<Finding> findings =
+                apply(analysis().rule(1, 1, "/api/typo/**", description).build());
+
+        assertThat(findings).singleElement().satisfies(finding -> {
+            assertThat(finding.severity()).isEqualTo(Severity.WARNING);
+            assertThat(finding.baselineKey()).isEqualTo("AZ005 /api/typo/**");
+        });
+    }
+
+    @Test
+    void az005DeadPermitAllRuleIsInfoBecauseItFailsClosed() {
+        // JHipster permits /index.html, /*.js, /content/**...: served by resource handlers, never rows.
+        List<Finding> findings = apply(analysis()
+                .rule(1, 1, "/index.html")
+                .rule(1, 2, "/content/**")
+                .mvc("/api/x", "X#x", false)
+                .build());
+
+        assertThat(keys(findings)).containsExactly("AZ005 /index.html", "AZ005 /content/**");
+        Finding finding = findings.get(0);
+        assertThat(finding.severity()).isEqualTo(Severity.INFO);
+        assertThat(finding.targetIfAny()).contains("/index.html");
+        assertThat(finding.message())
+                .startsWith(RuleCatalog.standard().find("AZ005").orElseThrow().shortDescription())
+                .contains("c1#1 /index.html (permitAll)")
+                .contains("fails closed")
+                .contains("Static resources");
+        assertThat(finding.remediation())
+                .contains("static resources")
+                .isNotEqualTo(RuleCatalog.standard().find("AZ005").orElseThrow().help());
+    }
+
+    @Test
+    void az005SeverityDoesNotChangeTheKeyOfRulesSharingAMatcher() {
+        List<Finding> findings = apply(analysis()
+                .rule(1, 1, "/x/**", "permitAll")
+                .rule(2, 1, "/x/**", "denyAll")
+                .mvc("/other", "O#o", false)
+                .build());
+
+        assertThat(findings)
+                .extracting(f -> f.baselineKey() + " " + f.severity())
+                .containsExactly("AZ005 /x/** (c1) INFO", "AZ005 /x/** (c2) WARNING");
     }
 
     @Test

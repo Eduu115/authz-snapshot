@@ -3,6 +3,7 @@ package es.gubia.authzsnapshot.servlet.findings;
 import es.gubia.authzsnapshot.core.model.AccessRow;
 import es.gubia.authzsnapshot.core.model.EndpointSource;
 import es.gubia.authzsnapshot.core.model.Finding;
+import es.gubia.authzsnapshot.core.model.Severity;
 import es.gubia.authzsnapshot.core.model.SourceLocation;
 import es.gubia.authzsnapshot.core.model.Subject;
 import es.gubia.authzsnapshot.core.model.Verdict;
@@ -27,7 +28,11 @@ import java.util.TreeSet;
  * <ul>
  *   <li><b>AZ004</b> (error): at least one handler has security annotations and the context has no method security.
  *       One application-level finding (no endpoint, no target) listing how many handlers are affected.
- *   <li><b>AZ005</b> (warning): an HTTP rule that decides no row. Target: its matcher, for example
+ *   <li><b>AZ005</b> (warning, or info for {@code permitAll}): an HTTP rule that decides no row. A dead rule that
+ *       restricts access is a warning: the endpoints it was meant to protect fall through to a later rule, which may be
+ *       more permissive. A dead {@code permitAll} rule fails closed (its paths fall through to a later, usually stricter
+ *       rule) and is usually written for static resources or paths served by filters, which have no row: it is info.
+ *       Target: its matcher, for example
  *       {@code /api/typo/**}, so that inserting a rule does not change the keys of others; only rules sharing a matcher
  *       add the chain ({@code /x/** (c2)}) or the rule ({@code /x/** (c2#4)}). The message names the rule ({@code c3#8}). {@code anyRequest()} rules, rules for
  *       {@code /error} and {@code OPTIONS} rules (neither has rows in discovery) are never reported.
@@ -65,6 +70,21 @@ public final class ConfigurationRules implements FindingRule {
     private static final String ERROR_PATH = "/error";
 
     private static final int EXAMPLES = 3;
+
+    /** The Why rendering of a rule that grants access to everyone; see {@code HttpRule#description()}. */
+    private static final String PERMIT_ALL = "permitAll";
+
+    private static final String DEAD_RESTRICTING_RULE =
+            " The endpoints it was meant to restrict fall through to a later" + " rule, which may be more permissive.";
+
+    private static final String DEAD_PERMIT_ALL_RULE = " It only grants access, so a wrong matcher fails closed: the"
+            + " intended paths fall through to a later rule, usually stricter. Static resources, the single-page app and"
+            + " paths served by filters are not handler methods and never appear as endpoints, so permitAll rules for"
+            + " them always look dead.";
+
+    private static final String DEAD_PERMIT_ALL_HELP = "Nothing to fix if the rule is for static resources, the"
+            + " single-page app or paths served by filters; accept the finding in the baseline if you also fail on info"
+            + " findings. If it is meant for endpoints of the application, fix the matcher so it matches them.";
 
     @Override
     public List<Finding> apply(AnalysisResult result, FindingsOptions options) {
@@ -150,9 +170,14 @@ public final class ConfigurationRules implements FindingRule {
                         ? matcher + " (" + httpRule.label() + ")"
                         : matcher + " (c" + httpRule.chain() + ")";
             }
+            boolean grantsOnly = httpRule.description().equals(PERMIT_ALL);
             String message = rule.shortDescription() + " Rule " + httpRule.label() + " " + matcher + " ("
-                    + httpRule.description() + ") decides no endpoint.";
-            findings.add(Finding.aboutTarget("AZ005", rule.defaultSeverity(), target, message, rule.help(), null));
+                    + httpRule.description() + ") decides no endpoint."
+                    + (grantsOnly ? DEAD_PERMIT_ALL_RULE : DEAD_RESTRICTING_RULE);
+            findings.add(
+                    grantsOnly
+                            ? Finding.aboutTarget("AZ005", Severity.INFO, target, message, DEAD_PERMIT_ALL_HELP, null)
+                            : Finding.aboutTarget("AZ005", rule.defaultSeverity(), target, message, rule.help(), null));
         }
         return findings;
     }

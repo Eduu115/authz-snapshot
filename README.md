@@ -99,7 +99,7 @@ artifact.
 | AZ002 | error | A write (POST, PUT, PATCH, DELETE) allowed to anonymous callers. |
 | AZ003 | info | The HTTP layer allows a write to everyone, and only an annotation protects it: no defense in depth. |
 | AZ004 | error | Security annotations are present, but method security is not enabled, so Spring ignores them. |
-| AZ005 | warning | An HTTP rule that decides no endpoint, usually a typo (`/api/challenge/**` against `/api/challenges/**`). |
+| AZ005 | warning, info | An HTTP rule that decides no endpoint, usually a typo (`/api/challenge/**` against `/api/challenges/**`). A dead rule that restricts access is a warning: the endpoints it meant to protect fall through to a later rule, maybe a more permissive one. A dead `permitAll` rule is info: a wrong matcher fails closed, and static files, the SPA and paths served by filters are not endpoints, so rules for them always look dead. |
 | AZ006 | error | A sensitive actuator endpoint (`env`, `heapdump`, `beans`, `configprops`, `loggers`...) open to anonymous or any authenticated user. |
 | AZ007 | warning | An endpoint with no security filter chain (`web.ignoring()` or no chain matches). |
 

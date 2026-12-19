@@ -79,11 +79,16 @@ public record RuleCatalog(List<RuleDescriptor> rules) {
                     "A request matcher in the security configuration does not match any endpoint the "
                             + "application serves. The usual cause is a typo, for example /api/challenge/** "
                             + "instead of /api/challenges/**: the rule looks like it protects something, but "
-                            + "the real endpoints fall through to a more permissive rule or to the default.",
+                            + "the real endpoints fall through to a more permissive rule or to the default. "
+                            + "A dead rule that only grants access (permitAll) is reported as info instead: a wrong "
+                            + "matcher fails closed, because the intended paths fall through to a later, usually "
+                            + "stricter rule, and such rules are usually written for static resources or paths "
+                            + "served by filters, which are not handler methods and never appear as endpoints.",
                     "Fix the matcher so it matches the intended endpoints, or remove the rule if the "
                             + "endpoints no longer exist. If the rule is intentionally defensive (for example "
                             + "for endpoints that exist only in some profiles), accept the finding in the "
-                            + "baseline.",
+                            + "baseline. A permitAll rule for static resources or filters needs no fix; accept it "
+                            + "in the baseline if you also fail on info findings.",
                     Severity.WARNING),
             new RuleDescriptor(
                     "AZ006",
