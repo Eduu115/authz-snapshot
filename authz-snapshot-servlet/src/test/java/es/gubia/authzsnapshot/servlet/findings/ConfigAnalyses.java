@@ -41,7 +41,12 @@ final class ConfigAnalyses {
     }
 
     ConfigAnalyses rule(int chain, int index, String matcher) {
-        rules.add(new HttpRule(chain, index, matcher, "permitAll"));
+        return rule(chain, index, matcher, "permitAll");
+    }
+
+    /** A rule rendered as {@code description} in the Why column, for example {@code denyAll}. */
+    ConfigAnalyses rule(int chain, int index, String matcher, String description) {
+        rules.add(new HttpRule(chain, index, matcher, description));
         return this;
     }
 
