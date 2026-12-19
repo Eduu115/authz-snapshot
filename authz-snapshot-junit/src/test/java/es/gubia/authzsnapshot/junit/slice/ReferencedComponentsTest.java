@@ -5,11 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import es.gubia.authzsnapshot.core.model.AccessRow;
 import es.gubia.authzsnapshot.core.model.Subject;
 import es.gubia.authzsnapshot.core.model.Verdict;
-import es.gubia.authzsnapshot.junit.slice.beanrefs.PetClinicApplication;
-import es.gubia.authzsnapshot.junit.slice.beanrefs.security.Roles;
-import es.gubia.authzsnapshot.junit.slice.beanrefs.security.VetRoles;
-import es.gubia.authzsnapshot.junit.slice.beanrefs.web.OwnerController;
-import es.gubia.authzsnapshot.junit.slice.beanrefs.web.VetController;
 import es.gubia.authzsnapshot.servlet.AnalysisResult;
 import es.gubia.authzsnapshot.servlet.AuthzAnalyzer;
 import java.util.LinkedHashMap;
@@ -20,12 +15,19 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.context.annotation.AnnotatedBeanDefinitionReader;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.samples.authzsnapshot.petclinic.PetClinicApplication;
+import org.springframework.samples.authzsnapshot.petclinic.security.Roles;
+import org.springframework.samples.authzsnapshot.petclinic.security.VetRoles;
+import org.springframework.samples.authzsnapshot.petclinic.web.OwnerController;
+import org.springframework.samples.authzsnapshot.petclinic.web.VetController;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 
 /**
  * The slice of a plain {@code @AuthzSnapshotTest} on an application laid out like spring-petclinic-rest, where
  * {@code @PreAuthorize("hasRole(@roles.OWNER_ADMIN)")} reads a {@code roles} component that is neither a web nor a
- * security type. The context is built the way Spring Boot builds it for the test (customizer first, then the
+ * security type. The application sits under {@code org.springframework.samples}, like petclinic's: the first version of
+ * the slice skipped every class in {@code org.springframework.*} as Spring's own and kept nothing there. The context is
+ * built the way Spring Boot builds it for the test (customizer first, then the
  * application class), without Spring Boot's application runner, so this runs on every Spring line the build covers.
  */
 class ReferencedComponentsTest {

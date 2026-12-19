@@ -1,4 +1,4 @@
-package es.gubia.authzsnapshot.junit.slice.beanrefs.web;
+package org.springframework.samples.authzsnapshot.petclinic.web;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;

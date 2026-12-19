@@ -1,4 +1,4 @@
-package es.gubia.authzsnapshot.junit.slice.beanrefs.security;
+package org.springframework.samples.authzsnapshot.petclinic.security;
 
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;

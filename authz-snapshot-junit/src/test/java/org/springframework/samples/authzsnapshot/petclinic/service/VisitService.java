@@ -1,4 +1,4 @@
-package es.gubia.authzsnapshot.junit.slice.beanrefs.service;
+package org.springframework.samples.authzsnapshot.petclinic.service;
 
 import org.springframework.stereotype.Service;
 

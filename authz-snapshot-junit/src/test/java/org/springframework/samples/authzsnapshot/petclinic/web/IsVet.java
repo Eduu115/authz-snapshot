@@ -1,4 +1,4 @@
-package es.gubia.authzsnapshot.junit.slice.beanrefs.web;
+package org.springframework.samples.authzsnapshot.petclinic.web;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
