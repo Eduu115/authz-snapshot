@@ -91,9 +91,30 @@ public final class AuthzReport {
     }
 
     /**
+     * Fails when a WARNING or ERROR finding is not accepted in the baseline. The check most tests want; the same as
+     * {@code assertNoFindings(Severity.WARNING)}.
+     *
+     * @see #assertNoFindings(Severity)
+     */
+    public void assertNoWarnings() {
+        assertNoFindings(Severity.WARNING);
+    }
+
+    /**
+     * Fails when an ERROR finding is not accepted in the baseline; warnings pass. The same as
+     * {@code assertNoFindings(Severity.ERROR)}.
+     *
+     * @see #assertNoFindings(Severity)
+     */
+    public void assertNoErrors() {
+        assertNoFindings(Severity.ERROR);
+    }
+
+    /**
      * Fails when a finding at or above {@code minimum} is not accepted in the baseline. The message lists each finding
      * with what to do, and the baseline entry to add if the finding is intended. Stale baseline entries (accepting a
-     * finding that no longer exists) are reported as a notice, not a failure.
+     * finding that no longer exists) are reported as a notice, not a failure. {@link #assertNoWarnings()} and
+     * {@link #assertNoErrors()} cover the usual levels without importing {@link Severity}.
      */
     public void assertNoFindings(Severity minimum) {
         Objects.requireNonNull(minimum, "minimum");
