@@ -179,15 +179,15 @@ public final class HttpLayerAnalyzer {
     }
 
     /**
-     * Simple class names of the filters that are not from {@code org.springframework.*}, in chain order, without
-     * duplicates. They go to the snapshot header as "not interpreted".
+     * Simple class names of the filters that are not Spring's own (see {@link #isSpringFilter(String)}), in chain order,
+     * without duplicates. They go to the snapshot header as "not interpreted".
      */
     public List<String> customFilters() {
         Set<String> names = new LinkedHashSet<>();
         for (ChainView chain : model().chains) {
             for (jakarta.servlet.Filter filter : chain.chain.getFilters()) {
                 Class<?> type = filter.getClass();
-                if (!type.getName().startsWith("org.springframework.")) {
+                if (!isSpringFilter(type.getName())) {
                     String simple = type.getSimpleName();
                     names.add(
                             simple.isEmpty()
@@ -197,6 +197,26 @@ public final class HttpLayerAnalyzer {
             }
         }
         return List.copyOf(names);
+    }
+
+    /**
+     * Spring projects that ship servlet filters. Not the whole {@code org.springframework.} namespace: applications live
+     * there too (spring-petclinic is {@code org.springframework.samples.petclinic}), and their filters must be listed.
+     */
+    private static final List<String> SPRING_FILTER_PACKAGES = List.of(
+            "org.springframework.boot.",
+            "org.springframework.cloud.",
+            "org.springframework.data.",
+            "org.springframework.graphql.",
+            "org.springframework.http.",
+            "org.springframework.security.",
+            "org.springframework.session.",
+            "org.springframework.web.",
+            "org.springframework.ws.");
+
+    /** Whether a filter class comes from a Spring project rather than from the application. */
+    static boolean isSpringFilter(String className) {
+        return SPRING_FILTER_PACKAGES.stream().anyMatch(className::startsWith);
     }
 
     /** Human-readable problems that did not stop the analysis, for example an adapter that could not read the rules. */
