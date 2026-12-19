@@ -26,11 +26,16 @@ patterns that usually hide a bug, such as a write on `/{id}` that only checks a 
 
 - **Spring decides.** Every ✓ and ✗ comes from the real `AuthorizationManager`s and method interceptors of your context,
   called with a synthetic request and a synthetic user. Role hierarchies, the `ROLE_` prefix, rule order and the exact
-  matchers are Spring's own. No controller, service or filter body ever runs.
+  matchers are Spring's own. No controller, service or filter body ever runs. The one exception is a property read
+  inside a security expression, such as `hasRole(@roles.ADMIN)`: the field or getter is read from your context, as
+  Spring itself would read it, to find the role and to let Spring decide. Methods with arguments are never called.
 - **We only explain.** The rules are also read (white box) to write the *Why* column. When our reading and Spring's
   answer disagree, the cell is `!` and the problem is reported. A ✓ or ✗ is never guessed.
 - **Three-valued logic.** `hasRole('ADMIN') or #id == principal.id` is ✓ for ADMIN and `?` for everyone else. Without
   this, a naive evaluation with null arguments would print a false ✗.
+- **Beans are not trusted blindly.** If a bean read by a security expression is missing, `null` or a Mockito mock (for
+  example one created by a test slice), its cells are `!` and a warning names the bean, instead of a ✓ or ✗ decided with
+  a value your application would never have.
 - It is tested against hand-written expected snapshots ("golden" apps), and every cell is checked against real MockMvc
   requests. This runs on Spring Boot 3.5 and 4.0, and on Spring Security 6.5, 7.0 and 7.2 with Java 17 and 25.
 
@@ -158,6 +163,11 @@ Known limits of 0.1:
 - A role that only exists through a role hierarchy gets no column unless you add it with `extraAuthorities`.
 - Excluding paths keeps the role columns that only those paths used.
 - A rule that only decides `!` rows can be reported as dead (AZ005); accept it in the baseline.
+- Roles read from beans or static fields (`hasRole(@roles.ADMIN)`) become columns in method security annotations
+  only. In an HTTP `access(...)` expression such a rule is `?`. A read next to a method argument
+  (`hasRole(@roles.ADMIN) or #id == 1`) is `?` too.
+- With `@AuthzSnapshotTest`, a bean read by a security expression, such as a `Roles` component, is not a web or security
+  type: add it to `keep`, or its cells are `!`.
 - `@AuthzSnapshotTest` switches infrastructure off by a deny-list of package words. Unusual infrastructure can be
   excluded with `properties = "spring.autoconfigure.exclude=..."`. Startup code that calls methods on a mocked
   dependency may need `keep` or `automock = false`.
