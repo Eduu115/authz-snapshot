@@ -27,6 +27,13 @@ public interface SpelAnalysis {
      */
     List<String> contextReads();
 
+    /**
+     * The names of the beans the {@linkplain #contextReads() context reads} start from, deduplicated, in order of
+     * appearance: {@code roles} for {@code @roles.ADMIN}, {@code factory} for {@code &factory.type}. A static field
+     * read names no bean, and neither does a bean that is only called ({@code @bean.check()}), which is no read.
+     */
+    List<String> contextReadBeans();
+
     /** The context reads passed to an authority predicate, whose value names authorities, in order of appearance. */
     List<AuthorityRead> authorityReads();
 

@@ -87,6 +87,7 @@ final class SpelAnalysisImpl implements SpelAnalysis {
     private final List<String> unknownTerms;
     private final boolean hasUnknown;
     private final List<String> contextReads;
+    private final List<String> contextReadBeans;
     private final List<AuthorityRead> authorityReads;
 
     SpelAnalysisImpl(
@@ -96,6 +97,7 @@ final class SpelAnalysisImpl implements SpelAnalysis {
             List<String> terms,
             boolean hasUnknown,
             List<String> contextReads,
+            List<String> contextReadBeans,
             List<AuthorityRead> authorityReads) {
         this.expression = expression;
         this.root = root;
@@ -103,11 +105,12 @@ final class SpelAnalysisImpl implements SpelAnalysis {
         this.unknownTerms = terms;
         this.hasUnknown = hasUnknown;
         this.contextReads = List.copyOf(contextReads);
+        this.contextReadBeans = List.copyOf(contextReadBeans);
         this.authorityReads = List.copyOf(authorityReads);
     }
 
     static SpelAnalysisImpl unparseable(String expression) {
-        return new SpelAnalysisImpl(expression, null, Set.of(), List.of(), false, List.of(), List.of());
+        return new SpelAnalysisImpl(expression, null, Set.of(), List.of(), false, List.of(), List.of(), List.of());
     }
 
     @Override
@@ -133,6 +136,11 @@ final class SpelAnalysisImpl implements SpelAnalysis {
     @Override
     public List<String> contextReads() {
         return contextReads;
+    }
+
+    @Override
+    public List<String> contextReadBeans() {
+        return contextReadBeans;
     }
 
     @Override
