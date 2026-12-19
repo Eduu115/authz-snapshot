@@ -17,8 +17,8 @@ Legend: ✓ allowed · ✗ denied · ? depends on arguments or identity · ! nee
 
 | Method | Path | Handler | anon | auth | ROLE_ADMIN | ROLE_TEACHER | Why |
 |---|---|---|---|---|---|---|---|
-| GET | /api/challenges/{id} | ChallengeController#getChallenge | ✓ | ✓ | ✓ | ✓ | http #1 permitAll |
-| PUT | /api/challenges/{id} | ChallengeController#updateChallenge | ✗ | ✗ | ✓ | ✓ | http #1 permitAll · @PreAuthorize hasAnyRole('TEACHER','ADMIN') |
+| GET | /api/challenges/{id} | ChallengeController#getChallenge | ✓ | ✓ | ✓ | ✓ | http c1 GET /api/challenges/** permitAll |
+| PUT | /api/challenges/{id} | ChallengeController#updateChallenge | ✗ | ✗ | ✓ | ✓ | http c1 any request permitAll · @PreAuthorize(hasAnyRole('TEACHER','ADMIN')) |
 ```
 
 ## Rules
@@ -64,6 +64,29 @@ Writers must produce exactly this layout, so that the same matrix always produce
     - line breaks in a path, conditions or handler.
 13. **The endpoint source** (MVC, actuator, router function) is not stored. Parsed endpoints are `MVC`, and endpoint
     equality ignores the source, so a matrix read back from its snapshot equals the matrix that was written.
+
+## The Why column
+
+The Why cell is free text for parsers (rule 6), but writers build it the same way every time so that it only changes
+when the decision changes:
+
+- `http <chain> <matcher> <rule>` names the HTTP rule that decided the request, for example
+  `http c1 /api/** authenticated`, `http c1 POST /api/authenticate permitAll` or `http c1 any request authenticated`.
+  Chains are numbered `c1..cn` in `FilterChainProxy` order. The rule is named by its **matcher**, never by its position,
+  so inserting a rule changes no other row's explanation. Only when two rules of the same chain (strictly, of the same
+  `AuthorizationFilter`) have the same matcher text is the 1-based rule number added to the chain:
+  `http c1#2 /api/** permitAll`.
+- Requests no rule decides keep a fixed wording: `http c1 no rule matches`, `http c1 no filters (web.ignoring)`,
+  `http no chain matches`, `http c1 unreadable rules`, `http c1 no AuthorizationFilter`.
+- Several `AuthorizationFilter`s in one chain are joined with ` + `.
+- The method layer, when it applies, follows after ` · `.
+
+Findings use the same rule name in their messages (`Decided by: http c1 /api/** permitAll`, and
+`Rule c3 /api/typo/** (...) decides no endpoint` for AZ005).
+
+**Upgrading from 0.1.0-RC1.** RC1 named rules by position (`http c1#3 authenticated`). The format version did not
+change, so RC1 snapshots still parse, but the first comparison after upgrading reports an explanation-only change on
+every row decided by an HTTP rule. It has no access changes; accept it once with `-Dauthz.update=true`.
 
 ## Comparison
 

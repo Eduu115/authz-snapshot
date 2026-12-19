@@ -9,9 +9,9 @@ the build fails until someone accepts it.
 
 | Method | Path | Handler | anon | auth | ROLE_ADMIN | ROLE_TEACHER | Why |
 |---|---|---|:-:|:-:|:-:|:-:|---|
-| GET | `/api/items/{id}` | `ItemController#get` | ✗ | ✓ | ✓ | ✓ | `http c3#5 authenticated` |
-| PUT | `/api/items/{id}` | `ItemController#update` | ✗ | ✗ | ✓ | ✓ | `http c3#6 permitAll · @PreAuthorize(hasAnyRole('TEACHER','ADMIN'))` |
-| DELETE | `/api/items/{id}` | `ItemController#delete` | ? | ? | ✓ | ? | `http c3#6 permitAll · @PreAuthorize(hasRole('ADMIN') or @itemSecurity.isOwner(#id, authentication))` |
+| GET | `/api/items/{id}` | `ItemController#get` | ✗ | ✓ | ✓ | ✓ | `http c3 GET /api/items/** authenticated` |
+| PUT | `/api/items/{id}` | `ItemController#update` | ✗ | ✗ | ✓ | ✓ | `http c3 /api/items/** permitAll · @PreAuthorize(hasAnyRole('TEACHER','ADMIN'))` |
+| DELETE | `/api/items/{id}` | `ItemController#delete` | ? | ? | ✓ | ? | `http c3 /api/items/** permitAll · @PreAuthorize(hasRole('ADMIN') or @itemSecurity.isOwner(#id, authentication))` |
 
 Legend: ✓ allowed · ✗ denied · ? depends on arguments or identity · ! needs review
 
@@ -87,6 +87,10 @@ class AccessControlTest {
 | You accept the change | Run the tests with `-Dauthz.update=true` and commit the file. |
 | CI (`CI=true`), snapshot missing or different | The test fails. Nothing is created or rewritten. |
 | Only formatting changed (new tool version) | The test passes: models are compared, not text. |
+
+The *Why* column names each HTTP rule by its filter chain and matcher (`http c3 /api/items/** permitAll`), not by its
+position, so inserting a rule changes only the rows whose access it changes. The rule number is added only when two
+rules of one chain share a matcher (`http c3#6 /api/items/** permitAll`).
 
 `-Dauthz.ci=true|false` overrides the `CI` environment variable. Add `*.new.md` to `.gitignore`, or upload it as a CI
 artifact.
@@ -201,6 +205,13 @@ To try unreleased changes from `main`, build and install it locally (`./mvnw -B 
 
 Requirements: Java 17+, Spring Security 6.5 or 7.x (Spring Boot 3.5 or 4.x), JUnit Jupiter 5.14+ or 6. Spring, Spring
 Boot and Mockito are `provided`: the library uses the versions your application already has.
+
+### Upgrading from 0.1.0-RC1
+
+RC1 named HTTP rules by position (`http c3#5 authenticated`); later versions name them by matcher
+(`http c3 GET /api/items/** authenticated`). The first run after upgrading reports explanation-only changes on every row
+decided by an HTTP rule, with no access changes. Check that the diff lists no access changes, then accept it once with
+`-Dauthz.update=true` and commit the snapshot. Baseline keys (`authz-baseline.json`) do not change.
 
 ## Building
 
