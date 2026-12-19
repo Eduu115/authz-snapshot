@@ -37,7 +37,7 @@ import java.util.Objects;
  *         "source": "MVC",                       // EndpointSource name
  *         "key": "PUT /api/items/{id}",          // Endpoint.key()
  *         "verdicts": { "anon": "DENY", "auth": "DENY", "ROLE_ADMIN": "ALLOW" },  // Verdict name per subject name
- *         "explanation": "http #2 hasRole('ADMIN')"
+ *         "explanation": "http c1 /api/items/** hasAnyAuthority(ROLE_ADMIN)"
  *       }
  *     ]
  *   },
@@ -57,7 +57,8 @@ import java.util.Objects;
  * }
  * }</pre>
  *
- * <p>Fields are only ever added within a version, so a reader must ignore the ones it does not know.
+ * <p>Fields are only ever added within a version, so a reader must ignore the ones it does not know. The full contract
+ * is {@code docs/report-format.md}.
  * {@code warnings} (problems that did not stop the analysis and explain its {@code !} cells) was added in 0.1.0-RC2;
  * a report written before has no such field.
  *

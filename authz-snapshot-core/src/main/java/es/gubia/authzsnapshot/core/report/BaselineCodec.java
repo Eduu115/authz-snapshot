@@ -22,7 +22,8 @@ import java.util.Objects;
  *
  * <p>Reading is strict, because a baseline silences findings: unknown fields, a wrong {@code formatVersion}, a
  * duplicate finding and an empty justification are all rejected with a message that says where. Writing is
- * deterministic (entries sorted by key).
+ * deterministic (entries sorted by key). The full contract, with the key of each rule, is
+ * {@code docs/baseline-format.md}.
  */
 public final class BaselineCodec {
 

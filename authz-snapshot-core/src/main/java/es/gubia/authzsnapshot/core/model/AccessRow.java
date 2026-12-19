@@ -12,7 +12,7 @@ import java.util.TreeMap;
  * @param endpoint the endpoint
  * @param verdicts the effective verdict per subject; sorted by subject
  * @param explanation a single-line, human-readable explanation of the rules that decided the row (for example
- *     {@code http #1 permitAll · @PreAuthorize hasRole('ADMIN')}); it is part of the snapshot, so it must be
+ *     {@code http c1 /api/** permitAll · @PreAuthorize(hasRole('ADMIN'))}); it is part of the snapshot, so it must be
  *     deterministic
  */
 public record AccessRow(Endpoint endpoint, SortedMap<Subject, Verdict> verdicts, String explanation) {
