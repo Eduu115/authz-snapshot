@@ -71,7 +71,7 @@ final class SpelAnalysisImpl implements SpelAnalysis {
         }
     }
 
-    /** Anything that cannot be known statically. */
+    /** Anything that cannot be known statically, including a context read. */
     record Unknown() implements Node {
         @Override
         public Verdict evaluate(SubjectFacts subject) {
@@ -86,17 +86,28 @@ final class SpelAnalysisImpl implements SpelAnalysis {
     private final Set<String> authorities;
     private final List<String> unknownTerms;
     private final boolean hasUnknown;
+    private final List<String> contextReads;
+    private final List<AuthorityRead> authorityReads;
 
-    SpelAnalysisImpl(String expression, Node root, Set<String> authorities, List<String> terms, boolean hasUnknown) {
+    SpelAnalysisImpl(
+            String expression,
+            Node root,
+            Set<String> authorities,
+            List<String> terms,
+            boolean hasUnknown,
+            List<String> contextReads,
+            List<AuthorityRead> authorityReads) {
         this.expression = expression;
         this.root = root;
         this.authorities = java.util.Collections.unmodifiableSet(new TreeSet<>(authorities));
         this.unknownTerms = terms;
         this.hasUnknown = hasUnknown;
+        this.contextReads = List.copyOf(contextReads);
+        this.authorityReads = List.copyOf(authorityReads);
     }
 
     static SpelAnalysisImpl unparseable(String expression) {
-        return new SpelAnalysisImpl(expression, null, Set.of(), List.of(), false);
+        return new SpelAnalysisImpl(expression, null, Set.of(), List.of(), false, List.of(), List.of());
     }
 
     @Override
@@ -117,6 +128,16 @@ final class SpelAnalysisImpl implements SpelAnalysis {
     @Override
     public Set<String> referencedAuthorities() {
         return authorities;
+    }
+
+    @Override
+    public List<String> contextReads() {
+        return contextReads;
+    }
+
+    @Override
+    public List<AuthorityRead> authorityReads() {
+        return authorityReads;
     }
 
     @Override

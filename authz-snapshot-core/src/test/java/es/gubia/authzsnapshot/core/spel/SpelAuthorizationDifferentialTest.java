@@ -149,8 +149,8 @@ class SpelAuthorizationDifferentialTest {
 
     private static void compare(String prefix, String expression, List<Caller> callers, List<String> failures) {
         SpelAnalysis analysis = new SpelAuthorizationAnalyzer(prefix).analyze(expression);
-        if (!analysis.argumentIndependent()) {
-            return;
+        if (!analysis.argumentIndependent() || !analysis.contextReads().isEmpty()) {
+            return; // context reads need the application context: the method layer asks Spring for them
         }
         for (Caller caller : callers) {
             Verdict ours = analysis.evaluate(caller.facts());

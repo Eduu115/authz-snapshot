@@ -11,10 +11,15 @@ import org.springframework.expression.spel.ast.BeanReference;
 import org.springframework.expression.spel.ast.BooleanLiteral;
 import org.springframework.expression.spel.ast.CompoundExpression;
 import org.springframework.expression.spel.ast.IntLiteral;
+import org.springframework.expression.spel.ast.Literal;
 import org.springframework.expression.spel.ast.LongLiteral;
 import org.springframework.expression.spel.ast.MethodReference;
 import org.springframework.expression.spel.ast.OpAnd;
 import org.springframework.expression.spel.ast.OpEQ;
+import org.springframework.expression.spel.ast.OpGE;
+import org.springframework.expression.spel.ast.OpGT;
+import org.springframework.expression.spel.ast.OpLE;
+import org.springframework.expression.spel.ast.OpLT;
 import org.springframework.expression.spel.ast.OpNE;
 import org.springframework.expression.spel.ast.OpOr;
 import org.springframework.expression.spel.ast.OperatorNot;
@@ -50,6 +55,16 @@ import org.springframework.expression.spel.standard.SpelExpressionParser;
  *   <li>Boolean operators short-circuit, which is consistent with the Kleene {@code and}/{@code or} of
  *       {@code Verdict}. Evaluation errors of unknown terms (for example an exception from a bean) are not modelled.
  * </ul>
+ *
+ * <h2>Context reads</h2>
+ *
+ * A bean or static field read with no method call, such as {@code @roles.ADMIN}, {@code @config.security.admin} or
+ * {@code T(com.example.Roles).ADMIN}, depends neither on the method arguments nor on the caller. It is not
+ * evaluated here (that needs the application context), but it does not make the expression argument dependent: an
+ * expression whose only uncertain terms are such reads, alone or compared with a literal, is
+ * {@link SpelAnalysis#argumentIndependent()}, and its reads are listed in {@link SpelAnalysis#contextReads()}. A read
+ * passed to an authority predicate ({@code hasRole(@roles.ADMIN)}) is also an {@link AuthorityRead}. Anything with a
+ * call ({@code @bean.check()}), an argument ({@code #id}), an index or the principal stays unknown.
  */
 public final class SpelAuthorizationAnalyzer {
 
@@ -80,7 +95,13 @@ public final class SpelAuthorizationAnalyzer {
             Context context = new Context();
             SpelAnalysisImpl.Node root = convert(ast, context);
             return new SpelAnalysisImpl(
-                    source, root, context.authorities, List.copyOf(context.terms), context.hasUnknown);
+                    source,
+                    root,
+                    context.authorities,
+                    List.copyOf(context.terms),
+                    context.hasUnknown,
+                    List.copyOf(context.reads),
+                    List.copyOf(context.authorityReads));
         } catch (RuntimeException | StackOverflowError e) {
             return SpelAnalysisImpl.unparseable(source);
         }
@@ -89,6 +110,8 @@ public final class SpelAuthorizationAnalyzer {
     private static final class Context {
         final Set<String> authorities = new TreeSet<>();
         final Set<String> terms = new LinkedHashSet<>();
+        final Set<String> reads = new LinkedHashSet<>();
+        final Set<AuthorityRead> authorityReads = new LinkedHashSet<>();
         boolean hasUnknown;
     }
 
@@ -127,7 +150,70 @@ public final class SpelAuthorizationAnalyzer {
                 return new SpelAnalysisImpl.Literal(literalResult);
             }
         }
+        if (contextOnly(node)) {
+            collectReads(node, context);
+            return SpelAnalysisImpl.UNKNOWN; // unknown here, but not argument dependent: Spring can decide it
+        }
         return unknown(node, context);
+    }
+
+    /**
+     * A bean or static value read with no call: {@code @bean}, {@code @bean.a.b}, {@code T(x.Y).A}. Property and field
+     * reads only; a method reference, an indexer, a variable or a projection disqualifies it.
+     */
+    static boolean isContextRead(SpelNode node) {
+        if (node instanceof BeanReference) {
+            return true;
+        }
+        if (!(node instanceof CompoundExpression) || node.getChildCount() < 2) {
+            return false;
+        }
+        SpelNode head = node.getChild(0);
+        if (!(head instanceof BeanReference) && !(head instanceof TypeReference)) {
+            return false;
+        }
+        for (int i = 1; i < node.getChildCount(); i++) {
+            if (!(node.getChild(i) instanceof PropertyOrFieldReference)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** A context read, or a comparison between context reads and literals with at least one read. */
+    private static boolean contextOnly(SpelNode node) {
+        if (isContextRead(node)) {
+            return true;
+        }
+        boolean comparison = node instanceof OpEQ
+                || node instanceof OpNE
+                || node instanceof OpLT
+                || node instanceof OpLE
+                || node instanceof OpGT
+                || node instanceof OpGE;
+        if (!comparison || node.getChildCount() != 2) {
+            return false;
+        }
+        boolean read = false;
+        for (int i = 0; i < 2; i++) {
+            SpelNode child = node.getChild(i);
+            if (isContextRead(child)) {
+                read = true;
+            } else if (!(child instanceof Literal)) {
+                return false;
+            }
+        }
+        return read;
+    }
+
+    private static void collectReads(SpelNode node, Context context) {
+        if (isContextRead(node)) {
+            context.reads.add(node.toStringAST());
+            return;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            collectReads(node.getChild(i), context);
+        }
     }
 
     private SpelAnalysisImpl.Node unknown(SpelNode node, Context context) {
@@ -236,7 +322,12 @@ public final class SpelAuthorizationAnalyzer {
             return null;
         }
         List<String> names = new ArrayList<>();
+        List<String> reads = new ArrayList<>();
         for (int i = 0; i < argc; i++) {
+            if (isContextRead(method.getChild(i))) {
+                reads.add(method.getChild(i).toStringAST());
+                continue;
+            }
             if (!(method.getChild(i) instanceof StringLiteral literal)
                     || !(literal.getLiteralValue().getValue() instanceof String value)) {
                 return null;
@@ -257,7 +348,21 @@ public final class SpelAuthorizationAnalyzer {
             names.add(role ? withPrefix(value) : value);
         }
         context.authorities.addAll(names);
-        return new SpelAnalysisImpl.Authorities(names, all);
+        if (reads.isEmpty()) {
+            return new SpelAnalysisImpl.Authorities(names, all);
+        }
+        for (String read : reads) {
+            context.reads.add(read);
+            context.authorityReads.add(new AuthorityRead(read, role ? rolePrefix : ""));
+        }
+        // The literal part still decides what it can: hasAnyRole('A', @roles.B) is certain for a caller holding A.
+        if (names.isEmpty()) {
+            return SpelAnalysisImpl.UNKNOWN;
+        }
+        SpelAnalysisImpl.Node known = new SpelAnalysisImpl.Authorities(names, all);
+        return all
+                ? new SpelAnalysisImpl.And(known, SpelAnalysisImpl.UNKNOWN)
+                : new SpelAnalysisImpl.Or(known, SpelAnalysisImpl.UNKNOWN);
     }
 
     /** SecurityExpressionRoot.getRoleWithDefaultPrefix (6.5) / hasRole prefix stripping (7.x). */
