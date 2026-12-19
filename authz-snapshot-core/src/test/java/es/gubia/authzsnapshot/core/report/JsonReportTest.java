@@ -62,6 +62,27 @@ class JsonReportTest {
         assertThat(findings.get(2).get("location").isNull()).isTrue();
         assertThat(findings.get(3).get("endpoint").isNull()).isTrue();
         assertThat(findings.get(3).get("baselineKey").asText()).isEqualTo("AZ004");
+        assertThat(root.get("warnings")).as("none given").isEmpty();
+    }
+
+    @Test
+    void writesTheWarningsInTheGivenOrderAfterTheFindings() throws Exception {
+        String json = JsonReport.write(
+                ReportFixtures.matrix(),
+                ReportFixtures.findings(),
+                List.of("`@roles.ADMIN` reads a bean that is not in the context", "second \"quoted\""),
+                "1");
+        JsonNode root = JACKSON.readTree(json);
+
+        assertThat(root.get("warnings"))
+                .extracting(JsonNode::asText)
+                .containsExactly("`@roles.ADMIN` reads a bean that is not in the context", "second \"quoted\"");
+        assertThat(root.fieldNames())
+                .toIterable()
+                .containsExactly("formatVersion", "tool", "matrix", "findings", "warnings");
+        assertThat(root.get("formatVersion").asInt())
+                .as("an added field keeps the version")
+                .isEqualTo(1);
     }
 
     @Test

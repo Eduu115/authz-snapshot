@@ -101,6 +101,7 @@ public final class SpelAuthorizationAnalyzer {
                     List.copyOf(context.terms),
                     context.hasUnknown,
                     List.copyOf(context.reads),
+                    List.copyOf(context.readBeans),
                     List.copyOf(context.authorityReads));
         } catch (RuntimeException | StackOverflowError e) {
             return SpelAnalysisImpl.unparseable(source);
@@ -111,6 +112,7 @@ public final class SpelAuthorizationAnalyzer {
         final Set<String> authorities = new TreeSet<>();
         final Set<String> terms = new LinkedHashSet<>();
         final Set<String> reads = new LinkedHashSet<>();
+        final Set<String> readBeans = new LinkedHashSet<>();
         final Set<AuthorityRead> authorityReads = new LinkedHashSet<>();
         boolean hasUnknown;
     }
@@ -208,12 +210,35 @@ public final class SpelAuthorizationAnalyzer {
 
     private static void collectReads(SpelNode node, Context context) {
         if (isContextRead(node)) {
-            context.reads.add(node.toStringAST());
+            addRead(node, context);
             return;
         }
         for (int i = 0; i < node.getChildCount(); i++) {
             collectReads(node.getChild(i), context);
         }
+    }
+
+    private static void addRead(SpelNode read, Context context) {
+        context.reads.add(read.toStringAST());
+        SpelNode head = read instanceof BeanReference ? read : read.getChild(0);
+        if (head instanceof BeanReference) {
+            context.readBeans.add(beanName(head));
+        }
+    }
+
+    /**
+     * The name of the bean a reference points to. {@code BeanReference} has no getter, but renders as {@code @name},
+     * {@code @'name.with.dots'} or {@code &factory}; a factory bean reference names the factory's own bean.
+     */
+    private static String beanName(SpelNode reference) {
+        String name = reference.toStringAST();
+        if (name.startsWith("@")) {
+            name = name.substring(1);
+        }
+        if (name.length() >= 2 && name.startsWith("'") && name.endsWith("'")) {
+            name = name.substring(1, name.length() - 1);
+        }
+        return name.startsWith("&") ? name.substring(1) : name;
     }
 
     private SpelAnalysisImpl.Node unknown(SpelNode node, Context context) {
@@ -322,10 +347,10 @@ public final class SpelAuthorizationAnalyzer {
             return null;
         }
         List<String> names = new ArrayList<>();
-        List<String> reads = new ArrayList<>();
+        List<SpelNode> reads = new ArrayList<>();
         for (int i = 0; i < argc; i++) {
             if (isContextRead(method.getChild(i))) {
-                reads.add(method.getChild(i).toStringAST());
+                reads.add(method.getChild(i));
                 continue;
             }
             if (!(method.getChild(i) instanceof StringLiteral literal)
@@ -351,9 +376,9 @@ public final class SpelAuthorizationAnalyzer {
         if (reads.isEmpty()) {
             return new SpelAnalysisImpl.Authorities(names, all);
         }
-        for (String read : reads) {
-            context.reads.add(read);
-            context.authorityReads.add(new AuthorityRead(read, role ? rolePrefix : ""));
+        for (SpelNode read : reads) {
+            addRead(read, context);
+            context.authorityReads.add(new AuthorityRead(read.toStringAST(), role ? rolePrefix : ""));
         }
         // The literal part still decides what it can: hasAnyRole('A', @roles.B) is certain for a caller holding A.
         if (names.isEmpty()) {

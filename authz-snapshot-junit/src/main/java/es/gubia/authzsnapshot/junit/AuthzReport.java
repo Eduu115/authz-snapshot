@@ -142,13 +142,13 @@ public final class AuthzReport {
     }
 
     /**
-     * Writes {@code authz-report.json} (matrix and findings, for tools) and {@code authz.sarif} (findings, for GitHub
-     * code scanning) to the report directory. Called once per analysis by the extension.
+     * Writes {@code authz-report.json} (matrix, findings and warnings, for tools) and {@code authz.sarif} (findings, for
+     * GitHub code scanning) to the report directory. Called once per analysis by the extension.
      */
     void writeReports() {
         String version = toolVersion();
         Path dir = settings.reportDir();
-        write(dir.resolve(JSON_REPORT), JsonReport.write(matrix(), findings(), version));
+        write(dir.resolve(JSON_REPORT), JsonReport.write(matrix(), findings(), result.warnings(), version));
         write(dir.resolve(SARIF_REPORT), SarifReport.write(findings(), RuleCatalog.standard(), version, SOURCE_ROOT));
     }
 
@@ -260,8 +260,22 @@ public final class AuthzReport {
         return value != null && value.trim().equalsIgnoreCase("true");
     }
 
+    /**
+     * Prints every warning of the analysis to the console, where a build shows it: they explain the {@code !} cells,
+     * and build tools show JUnit report entries nowhere by default. Called once per analysis by the extension.
+     */
+    void printWarnings() {
+        for (String warning : result.warnings()) {
+            print("WARNING: " + warning);
+        }
+    }
+
     private void notice(String message) {
         reporter.accept(message);
+        print(message);
+    }
+
+    private static void print(String message) {
         System.err.println("[authz-snapshot] " + message);
     }
 

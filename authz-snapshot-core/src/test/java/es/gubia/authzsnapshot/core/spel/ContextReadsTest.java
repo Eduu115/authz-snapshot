@@ -104,6 +104,30 @@ class ContextReadsTest {
     }
 
     @Test
+    void theBeansTheReadsStartFromAreNamed() {
+        assertThat(analyzer.analyze("hasAnyRole(@roles.OWNER_ADMIN, @roles.VET_ADMIN) or @features.open")
+                        .contextReadBeans())
+                .containsExactly("roles", "features");
+        assertThat(analyzer.analyze("hasRole(@'odd.name'.ADMIN) or @flag").contextReadBeans())
+                .containsExactly("odd.name", "flag");
+        assertThat(analyzer.analyze("&factory.objectType == 'x'").contextReadBeans())
+                .containsExactly("factory");
+        assertThat(analyzer.analyze("hasRole(@roles.OWNER_ADMIN) or #id == 1").contextReadBeans())
+                .as("a read next to an argument is still a read")
+                .containsExactly("roles");
+    }
+
+    @Test
+    void staticFieldsCalledBeansAndUnparseableExpressionsNameNoBean() {
+        assertThat(analyzer.analyze("hasRole(T(com.example.Roles).ADMIN)").contextReadBeans())
+                .isEmpty();
+        assertThat(analyzer.analyze("@ownership.check(#id) or hasRole(@roles.admin())")
+                        .contextReadBeans())
+                .isEmpty();
+        assertThat(analyzer.analyze("hasRole(").contextReadBeans()).isEmpty();
+    }
+
+    @Test
     void authorityValuesAcceptStringsArraysAndCollections() {
         AuthorityRead role = new AuthorityRead("@roles.X", "ROLE_");
         assertThat(role.authorities("ADMIN")).contains(Set.of("ROLE_ADMIN"));

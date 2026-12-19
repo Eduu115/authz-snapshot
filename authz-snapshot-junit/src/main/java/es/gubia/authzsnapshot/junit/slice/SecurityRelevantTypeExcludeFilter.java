@@ -1,8 +1,10 @@
 package es.gubia.authzsnapshot.junit.slice;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,12 +27,20 @@ import org.springframework.core.type.classreading.MetadataReaderFactory;
  *   <li>the classes the test asked to keep.
  * </ul>
  *
+ * The components it leaves out are remembered, so that {@link ReferencedComponents} can bring back the ones a security
+ * expression reads ({@code hasRole(@roles.ADMIN)}): which ones only shows once the controllers have been scanned.
+ *
  * Services, repositories, listeners, runners, schedulers and infrastructure configuration are left out: nothing in the
  * analysis calls them, and what the kept classes need from them is mocked. Classes are read from the class files, never
  * loaded. Spring Boot looks this kind of filter up as a bean ({@link TypeExcludeFilter}); the same type, in the same
  * package, exists in Spring Boot 3.5 and 4.
  */
 final class SecurityRelevantTypeExcludeFilter extends TypeExcludeFilter {
+
+    /** The bean name the filter is registered under in the test context. */
+    static final String BEAN_NAME = "authzSnapshotTypeExcludeFilter";
+
+    private static final String COMPONENT = "org.springframework.stereotype.Component";
 
     private static final String SECURITY_PREFIX = "org.springframework.security.";
     private static final Set<String> RELEVANT_TYPES = Set.of(
@@ -49,6 +59,7 @@ final class SecurityRelevantTypeExcludeFilter extends TypeExcludeFilter {
 
     private final Set<String> keep;
     private final Map<String, Boolean> hierarchyCache = new HashMap<>();
+    private final Map<String, MetadataReader> leftOut = new LinkedHashMap<>();
 
     SecurityRelevantTypeExcludeFilter(Set<String> keep) {
         this.keep = Set.copyOf(keep);
@@ -56,7 +67,18 @@ final class SecurityRelevantTypeExcludeFilter extends TypeExcludeFilter {
 
     @Override
     public boolean match(MetadataReader reader, MetadataReaderFactory factory) throws IOException {
-        return !relevant(reader, factory);
+        if (relevant(reader, factory)) {
+            return false;
+        }
+        if (reader.getAnnotationMetadata().isAnnotated(COMPONENT)) {
+            leftOut.putIfAbsent(reader.getClassMetadata().getClassName(), reader);
+        }
+        return true;
+    }
+
+    /** The components this filter has left out of component scanning so far, in the order it met them. */
+    Collection<MetadataReader> leftOutComponents() {
+        return List.copyOf(leftOut.values());
     }
 
     private boolean relevant(MetadataReader reader, MetadataReaderFactory factory) {

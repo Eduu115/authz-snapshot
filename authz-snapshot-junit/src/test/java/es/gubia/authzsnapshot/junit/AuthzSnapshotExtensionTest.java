@@ -3,15 +3,20 @@ package es.gubia.authzsnapshot.junit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
 
+import es.gubia.authzsnapshot.core.report.json.JsonReader;
 import es.gubia.authzsnapshot.servlet.AnalysisResult;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +25,8 @@ import org.junit.platform.engine.TestExecutionResult;
 import org.junit.platform.testkit.engine.EngineTestKit;
 import org.junit.platform.testkit.engine.Events;
 import org.springframework.context.annotation.Bean;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
@@ -268,6 +275,37 @@ class AuthzSnapshotExtensionTest {
                 .isSameAs(CachedProbe.RESULTS.get(2));
     }
 
+    @Test
+    void printsEachWarningOnceAndWritesItToTheJsonReport() throws IOException {
+        PrintStream originalErr = System.err;
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        Events tests;
+        try {
+            System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+            tests = run(Warned.class);
+        } finally {
+            System.setErr(originalErr);
+        }
+
+        tests.assertStatistics(s -> s.succeeded(3).failed(0));
+        List<String> printed = err.toString(StandardCharsets.UTF_8)
+                .lines()
+                .filter(line -> line.startsWith("[authz-snapshot] WARNING: ") && line.contains("@missingRoles.ADMIN"))
+                .toList();
+        assertThat(printed).as("once per analysis, not once per test").hasSize(1);
+        assertThat(printed.get(0)).contains("not in the context");
+        assertThat(tests.reportingEntryPublished().stream())
+                .as("still published as report entries, one per test")
+                .hasSize(3);
+
+        Object report = JsonReader.read(read(Warned.DIR + "/authz-report.json"));
+        assertThat(((Map<?, ?>) report).get("warnings"))
+                .asInstanceOf(InstanceOfAssertFactories.LIST)
+                .singleElement()
+                .asString()
+                .isEqualTo(printed.get(0).substring("[authz-snapshot] WARNING: ".length()));
+    }
+
     // ---- helpers ------------------------------------------------------------------------------------------------
 
     private static Events run(Class<?> testClass) {
@@ -343,6 +381,32 @@ class AuthzSnapshotExtensionTest {
         }
     }
 
+    /** A rule that reads a bean the context does not have: its cells are ! and the analysis warns. */
+    @EnableWebSecurity
+    @EnableWebMvc
+    @EnableMethodSecurity
+    static class WarningApp {
+        @Bean
+        SecurityFilterChain chain(HttpSecurity http) throws Exception {
+            http.authorizeHttpRequests(rules -> rules.anyRequest().authenticated());
+            return http.build();
+        }
+
+        @Bean
+        RolesController rolesController() {
+            return new RolesController();
+        }
+    }
+
+    @RestController
+    static class RolesController {
+        @GetMapping("/roles")
+        @PreAuthorize("hasRole(@missingRoles.ADMIN)")
+        String roles() {
+            return "roles";
+        }
+    }
+
     // ---- the test classes the kit runs (one file per scenario) ---------------------------------------------------
 
     @SpringJUnitWebConfig(App.class)
@@ -415,6 +479,27 @@ class AuthzSnapshotExtensionTest {
         @Test
         void check(AuthzReport report) {
             report.assertMatchesSnapshot();
+        }
+    }
+
+    @SpringJUnitWebConfig(WarningApp.class)
+    @AuthzSnapshot(snapshot = "target/authz-it/warnings/authz-snapshot.md", reportDir = Warned.DIR)
+    static class Warned {
+        static final String DIR = "target/authz-it/warnings";
+
+        @Test
+        void first(AuthzReport report) {
+            assertThat(report.result().warnings()).isNotEmpty();
+        }
+
+        @Test
+        void second(AuthzReport report) {
+            assertThat(report.result().warnings()).isNotEmpty();
+        }
+
+        @Test
+        void third(AuthzReport report) {
+            assertThat(report.result().warnings()).isNotEmpty();
         }
     }
 

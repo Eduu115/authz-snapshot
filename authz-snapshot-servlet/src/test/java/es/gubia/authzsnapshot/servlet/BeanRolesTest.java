@@ -204,7 +204,7 @@ class BeanRolesTest {
         assertThat(cells("GET /specialties")).isEqualTo("✗✗✓✗✗✗");
         assertThat(cells("GET /pets")).isEqualTo("✗✗✗✗✗✓");
         assertThat(row("GET /owners").explanation())
-                .isEqualTo("http c1#1 authenticated · @PreAuthorize(hasRole(@roles.OWNER_ADMIN))");
+                .isEqualTo("http c1 any request authenticated · @PreAuthorize(hasRole(@roles.OWNER_ADMIN))");
     }
 
     @Test

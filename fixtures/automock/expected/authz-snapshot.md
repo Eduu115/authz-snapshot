@@ -7,20 +7,21 @@ Legend: ✓ allowed · ✗ denied · ? depends on arguments or identity · ! nee
 
 - Custom filters, not interpreted: `JwtAuthenticationFilter`
 
-| Method | Path | Handler | anon | auth | ROLE_ADMIN | ROLE_MANAGER | ROLE_USER | SCOPE_reports | Why |
-|---|---|---|---|---|---|---|---|---|---|
-| GET | /actuator | actuator:links | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | http c1 /actuator/** hasAnyAuthority(ROLE_ADMIN) |
-| GET | /actuator/health | actuator:health | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 /actuator/health/** permitAll |
-| GET | /actuator/health/** | actuator:health | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 /actuator/health/** permitAll |
-| GET | /actuator/info | actuator:info | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | http c1 /actuator/** hasAnyAuthority(ROLE_ADMIN) |
-| GET | /api/accounts/me | AccountController#me | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 any request authenticated |
-| GET | /api/accounts/{id} | AccountController#get | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | http c1 any request authenticated · @PreAuthorize(hasRole('ADMIN')) |
-| GET | /api/admin/users | AdminController#users | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | http c1 /api/admin/** hasAnyAuthority(ROLE_ADMIN) |
-| POST | /api/auth/login | AuthController#login | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 /api/auth/** permitAll |
-| GET | /api/orders | OrderController#list | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 GET /api/orders/** authenticated |
-| POST | /api/orders | OrderController#create | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | http c1 any request authenticated · @PreAuthorize(hasRole('MANAGER')) |
-| GET | /api/orders/mine | OrderController#mine | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ | http c1 GET /api/orders/** authenticated · @PreAuthorize(hasRole('USER')) |
-| GET | /api/orders/{id} | OrderController#get | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 GET /api/orders/** authenticated |
-| DELETE | /api/orders/{id} | OrderController#cancel | ✗ | ? | ✓ | ? | ? | ? | http c1 any request authenticated · @PreAuthorize(hasRole('ADMIN') or @securityBean.check(#id)) |
-| PUT | /api/orders/{id}/status | OrderController#changeStatus | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | http c1 any request authenticated · @PreAuthorize(hasAnyRole('MANAGER','ADMIN')) |
-| POST | /api/reports/export | ReportController#export | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | http c1 any request authenticated · @PreAuthorize(hasAuthority('SCOPE_reports')) |
+| Method | Path | Handler | anon | auth | ROLE_ADMIN | ROLE_AUDITOR | ROLE_MANAGER | ROLE_USER | SCOPE_reports | Why |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GET | /actuator | actuator:links | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | http c1 /actuator/** hasAnyAuthority(ROLE_ADMIN) |
+| GET | /actuator/health | actuator:health | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 /actuator/health/** permitAll |
+| GET | /actuator/health/** | actuator:health | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 /actuator/health/** permitAll |
+| GET | /actuator/info | actuator:info | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | http c1 /actuator/** hasAnyAuthority(ROLE_ADMIN) |
+| GET | /api/accounts/me | AccountController#me | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 any request authenticated |
+| GET | /api/accounts/{id} | AccountController#get | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | http c1 any request authenticated · @PreAuthorize(hasRole('ADMIN')) |
+| GET | /api/admin/users | AdminController#users | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | http c1 /api/admin/** hasAnyAuthority(ROLE_ADMIN) |
+| POST | /api/auth/login | AuthController#login | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 /api/auth/** permitAll |
+| GET | /api/orders | OrderController#list | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 GET /api/orders/** authenticated |
+| POST | /api/orders | OrderController#create | ✗ | ✗ | ✓ | ✗ | ✓ | ✗ | ✗ | http c1 any request authenticated · @PreAuthorize(hasRole('MANAGER')) |
+| GET | /api/orders/mine | OrderController#mine | ✗ | ✗ | ✓ | ✗ | ✓ | ✓ | ✗ | http c1 GET /api/orders/** authenticated · @PreAuthorize(hasRole('USER')) |
+| GET | /api/orders/{id} | OrderController#get | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | http c1 GET /api/orders/** authenticated |
+| DELETE | /api/orders/{id} | OrderController#cancel | ✗ | ? | ✓ | ? | ? | ? | ? | http c1 any request authenticated · @PreAuthorize(hasRole('ADMIN') or @securityBean.check(#id)) |
+| PUT | /api/orders/{id}/status | OrderController#changeStatus | ✗ | ✗ | ✓ | ✗ | ✓ | ✗ | ✗ | http c1 any request authenticated · @PreAuthorize(hasAnyRole('MANAGER','ADMIN')) |
+| GET | /api/reports/audit | ReportController#auditLog | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | http c1 any request authenticated · @PreAuthorize(hasRole(@roles.AUDITOR)) |
+| POST | /api/reports/export | ReportController#export | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | http c1 any request authenticated · @PreAuthorize(hasAuthority('SCOPE_reports')) |

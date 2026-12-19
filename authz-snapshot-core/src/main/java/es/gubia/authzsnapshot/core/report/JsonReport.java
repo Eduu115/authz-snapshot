@@ -52,9 +52,14 @@ import java.util.Objects;
  *       "remediation": "...",
  *       "location": { "className": "com.example.ItemController", "methodName": "update", "line": 42 }  // or null
  *     }
- *   ]
+ *   ],
+ *   "warnings": ["`@roles.ADMIN` reads a bean that is not in the context: ...", ...]  // in the given order
  * }
  * }</pre>
+ *
+ * <p>Fields are only ever added within a version, so a reader must ignore the ones it does not know.
+ * {@code warnings} (problems that did not stop the analysis and explain its {@code !} cells) was added in 0.1.0-RC2;
+ * a report written before has no such field.
  *
  * <p>Verdicts are keyed by the subject name, which must therefore be unique in the matrix; the {@code subjects}
  * array carries each name's kind. The output is deterministic for a given input and ends with a newline.
@@ -67,17 +72,28 @@ public final class JsonReport {
     private JsonReport() {}
 
     /**
+     * Writes the report with no warnings.
+     *
+     * @see #write(AccessMatrix, List, List, String)
+     */
+    public static String write(AccessMatrix matrix, List<Finding> findings, String toolVersion) {
+        return write(matrix, findings, List.of(), toolVersion);
+    }
+
+    /**
      * Writes the report.
      *
      * @param matrix the access matrix
      * @param findings the findings, written in this order
+     * @param warnings the warnings of the analysis, written in this order
      * @param toolVersion the version of authz-snapshot that produced the report
      * @return the JSON document
      * @throws IllegalArgumentException if two subjects of the matrix share a name
      */
-    public static String write(AccessMatrix matrix, List<Finding> findings, String toolVersion) {
+    public static String write(AccessMatrix matrix, List<Finding> findings, List<String> warnings, String toolVersion) {
         Objects.requireNonNull(matrix, "matrix");
         Objects.requireNonNull(findings, "findings");
+        Objects.requireNonNull(warnings, "warnings");
         Objects.requireNonNull(toolVersion, "toolVersion");
 
         Map<String, Object> root = new LinkedHashMap<>();
@@ -92,6 +108,7 @@ public final class JsonReport {
             findingList.add(findingObject(finding));
         }
         root.put("findings", findingList);
+        root.put("warnings", List.copyOf(warnings));
         return JsonWriter.write(root);
     }
 

@@ -7,6 +7,7 @@ import es.gubia.authzsnapshot.automock.config.JwtProperties;
 import es.gubia.authzsnapshot.automock.repo.AccountRepository;
 import es.gubia.authzsnapshot.automock.security.JwtAuthenticationFilter;
 import es.gubia.authzsnapshot.automock.security.OrderAccessChecker;
+import es.gubia.authzsnapshot.automock.security.Roles;
 import es.gubia.authzsnapshot.automock.service.OrderService;
 import es.gubia.authzsnapshot.automock.web.ControllerBodyProbe;
 import es.gubia.authzsnapshot.automock.web.OrderController;
@@ -96,6 +97,14 @@ class SliceBehaviourTest {
     }
 
     @Test
+    void aComponentThatASecurityExpressionReadsIsKeptForRealWithoutKeep() {
+        // @PreAuthorize("hasRole(@roles.AUDITOR)"): Roles is neither a web nor a security type, like petclinic's.
+        assertThat(context.getBean("roles")).isInstanceOf(Roles.class);
+        assertThat(Mockito.mockingDetails(context.getBean("roles")).isMock()).isFalse();
+        assertThat(context.getBean(AutomockRegistry.class).mockedTypes()).doesNotContain(Roles.class.getName());
+    }
+
+    @Test
     void configurationPropertiesAreBoundForRealWithTheirDefaultsNotMocked() {
         JwtProperties properties = context.getBean(JwtProperties.class);
         assertThat(Mockito.mockingDetails(properties).isMock()).isFalse();
@@ -157,7 +166,8 @@ class SliceBehaviourTest {
 
     @Test
     void aMockedBeanThatSecurityUsesDoesNotChangeAnyVerdict() throws Exception {
-        // @securityBean is a real component here, backed by a mocked repository; without it, the bean is absent.
+        // @securityBean is a real component here, backed by a mocked repository; without it, the bean is absent: the
+        // expression calls it (@securityBean.check(#id)) and the analysis never calls a bean, so the slice leaves it out.
         ApplicationContext withBean = load(KeepingTheSecurityBean.class);
         assertThat(withBean.getBean("securityBean")).isInstanceOf(OrderAccessChecker.class);
         assertThat(Mockito.mockingDetails(withBean.getBean("securityBean")).isMock()).isFalse();

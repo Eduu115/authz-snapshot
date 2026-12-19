@@ -9,7 +9,9 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.core.env.ConfigurableEnvironment;
@@ -46,7 +48,10 @@ final class AuthzSnapshotTestContextCustomizer implements ContextCustomizer {
         turnOffInfrastructure(context.getEnvironment(), classLoader);
         if (options.scan() == AuthzSnapshotTest.Scan.SECURITY) {
             beanFactory.registerSingleton(
-                    "authzSnapshotTypeExcludeFilter", new SecurityRelevantTypeExcludeFilter(options.keep()));
+                    SecurityRelevantTypeExcludeFilter.BEAN_NAME, new SecurityRelevantTypeExcludeFilter(options.keep()));
+            RootBeanDefinition referenced = new RootBeanDefinition(ReferencedComponents.class);
+            referenced.setRole(BeanDefinition.ROLE_INFRASTRUCTURE);
+            beanFactory.registerBeanDefinition(ReferencedComponents.BEAN_NAME, referenced);
         }
 
         AutomockRegistry registry = new AutomockRegistry();

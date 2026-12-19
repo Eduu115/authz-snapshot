@@ -35,7 +35,8 @@ patterns that usually hide a bug, such as a write on `/{id}` that only checks a 
   this, a naive evaluation with null arguments would print a false ✗.
 - **Beans are not trusted blindly.** If a bean read by a security expression is missing, `null` or a Mockito mock (for
   example one created by a test slice), its cells are `!` and a warning names the bean, instead of a ✓ or ✗ decided with
-  a value your application would never have.
+  a value your application would never have. Warnings are printed once per analysis to the console, as
+  `[authz-snapshot] WARNING: ...`, and listed in `authz-report.json`.
 - It is tested against hand-written expected snapshots ("golden" apps), and every cell is checked against real MockMvc
   requests. This runs on Spring Boot 3.5 and 4.0, and on Spring Security 6.5, 7.0 and 7.2 with Java 17 and 25.
 
@@ -59,8 +60,9 @@ class AccessControlTest {
 }
 ```
 
-`@AuthzSnapshotTest` starts a slice with your controllers, your security configuration and method security. It switches
-off infrastructure auto-configuration (JDBC, JPA, Kafka, Redis, caches...) and turns every missing dependency into a
+`@AuthzSnapshotTest` starts a slice with your controllers, your security configuration and method security. Components
+that a `@PreAuthorize` reads, such as `roles` in `hasRole(@roles.ADMIN)`, come along too. It switches off
+infrastructure auto-configuration (JDBC, JPA, Kafka, Redis, caches...) and turns every missing dependency into a
 Mockito mock. It never replaces a bean that exists, and `@ConfigurationProperties` types are bound for real with their
 defaults.
 
@@ -124,8 +126,8 @@ artifact.
 }
 ```
 
-Every run also writes `target/authz-report.json` (matrix and findings, for tools) and `target/authz.sarif`. Upload the
-SARIF file to GitHub code scanning and findings appear on the controller line in the pull request:
+Every run also writes `target/authz-report.json` (matrix, findings and warnings, for tools) and `target/authz.sarif`.
+Upload the SARIF file to GitHub code scanning and findings appear on the controller line in the pull request:
 
 ```yaml
 - uses: github/codeql-action/upload-sarif@v3
@@ -156,7 +158,7 @@ Only on `@AuthzSnapshotTest`:
 | `automock` | `true` | `false` makes missing beans fail with Spring's own message. |
 | `noMock` | none | Types that must never be mocked. |
 | `scan` | `SECURITY` | `ALL` scans every component, not only web and security types. |
-| `keep` | none | Components to keep with `SECURITY` scan, e.g. a bean your security rules need for real. |
+| `keep` | none | Components to keep with `SECURITY` scan, e.g. a bean your security configuration needs for real. Components that `@PreAuthorize`, `@PostAuthorize`, `@PreFilter` or `@PostFilter` read (`@roles.ADMIN`) are kept without it. |
 | `classes`, `properties` | | Passed to `@SpringBootTest`. |
 
 ## The matrix is your test context
@@ -191,8 +193,11 @@ Known limits of 0.1:
 - Roles read from beans or static fields (`hasRole(@roles.ADMIN)`) become columns in method security annotations
   only. In an HTTP `access(...)` expression such a rule is `?`. A read next to a method argument
   (`hasRole(@roles.ADMIN) or #id == 1`) is `?` too.
-- With `@AuthzSnapshotTest`, a bean read by a security expression, such as a `Roles` component, is not a web or security
-  type: add it to `keep`, or its cells are `!`.
+- With `@AuthzSnapshotTest`, a component read by a method security expression (`hasRole(@roles.ADMIN)`) is kept
+  automatically when component scanning finds it. A bean declared by a `@Bean` method in a configuration the slice
+  leaves out is not: add that configuration to `keep`, or the cells that read it are `!` with a warning. Neither is a
+  bean only an HTTP `access(...)` rule reads (those expressions cannot be read before the context starts), nor one that
+  is only called (`@checker.canEdit(#id)`), whose cells are `?` anyway.
 - `@AuthzSnapshotTest` switches infrastructure off by a deny-list of package words. Unusual infrastructure can be
   excluded with `properties = "spring.autoconfigure.exclude=..."`. Startup code that calls methods on a mocked
   dependency may need `keep` or `automock = false`.
@@ -222,6 +227,10 @@ RC1 named HTTP rules by position (`http c3#5 authenticated`); later versions nam
 (`http c3 GET /api/items/** authenticated`). The first run after upgrading reports explanation-only changes on every row
 decided by an HTTP rule, with no access changes. Check that the diff lists no access changes, then accept it once with
 `-Dauthz.update=true` and commit the snapshot. Baseline keys (`authz-baseline.json`) do not change.
+
+With `@AuthzSnapshotTest`, components read by method security expressions (`hasRole(@roles.ADMIN)`) are now part of
+the slice. Rules that were `!` or `?` because of such a bean get their role columns and ✓/✗ cells: review the diff and
+accept it the same way. A `keep` entry that was only there for such a component can go.
 
 ## Building
 
