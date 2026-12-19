@@ -92,7 +92,7 @@ class AccessControlTest {
 | The matrix changed | The test fails with a readable diff. The new snapshot is written next to the old one as `authz-snapshot.new.md`. |
 | You accept the change | Run the tests with `-Dauthz.update=true` and commit the file. |
 | CI (`CI=true`), snapshot missing or different | The test fails. Nothing is created or rewritten. |
-| Only formatting changed (new tool version) | The test passes: models are compared, not text. |
+| Only formatting changed (new tool version) | The test passes: models are compared, not text. A reworded Why column is still a difference: it fails once as an explanation-only change. |
 
 The *Why* column names each HTTP rule by its filter chain and matcher (`http c3 /api/items/** permitAll`), not by its
 position, so inserting a rule changes only the rows whose access it changes. The rule number is added only when two
@@ -135,6 +135,10 @@ Upload the SARIF file to GitHub code scanning and findings appear on the control
   with:
     sarif_file: target/authz.sarif
 ```
+
+File formats: [snapshot](docs/snapshot-format.md), [baseline](docs/baseline-format.md) and
+[reports](docs/report-format.md). Format 1 is frozen from 0.1.0: every later 0.x/1.x version reads files written by
+0.1.0.
 
 ## Configuration
 
