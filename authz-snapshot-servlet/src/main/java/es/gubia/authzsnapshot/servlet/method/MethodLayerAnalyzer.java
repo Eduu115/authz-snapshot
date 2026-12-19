@@ -2,6 +2,7 @@ package es.gubia.authzsnapshot.servlet.method;
 
 import es.gubia.authzsnapshot.core.model.Subject;
 import es.gubia.authzsnapshot.core.model.Verdict;
+import es.gubia.authzsnapshot.core.spel.AuthorityRead;
 import es.gubia.authzsnapshot.core.spel.SpelAnalysis;
 import es.gubia.authzsnapshot.core.spel.SpelAuthorizationAnalyzer;
 import es.gubia.authzsnapshot.core.spel.SubjectFacts;
@@ -10,6 +11,7 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -59,12 +61,16 @@ import org.springframework.web.method.HandlerMethod;
  * meta-annotations).
  *
  * <ul>
- *   <li>Rules whose SpEL only uses known terms, plus {@code @Secured} and {@code @RolesAllowed}: black box with the real
+ *   <li>Rules whose SpEL only uses known terms and context reads ({@code hasRole(@roles.ADMIN)}), plus {@code @Secured}
+ *       and {@code @RolesAllowed}: black box with the real
  *       {@code AuthorizationAdvisor} of the context and a {@code SimpleMethodInvocation} on the context bean (the proxy,
  *       never {@code null}) whose {@code proceed()} throws. Reaching {@code proceed} is ALLOW, an
  *       {@code AccessDeniedException} is DENY, anything else is REVIEW.
  *   <li>Rules with an unknown term: the core three-valued evaluator, with the subject's authorities expanded through the
  *       context's {@code RoleHierarchy} when there is one.
+ *   <li>Context reads are read once from the context first ({@link ContextReader}). If one cannot be read, or reads a
+ *       Mockito mock, the rule is REVIEW and {@link #warnings()} says which read and why: Spring would decide with a
+ *       value that is not the application's.
  *   <li>{@code @PostAuthorize}: CONDITIONAL for every subject.
  *   <li>Conflicting annotations: REVIEW for every subject.
  * </ul>
@@ -164,11 +170,21 @@ public final class MethodLayerAnalyzer {
 
     private final ApplicationContext context;
     private final ClassLoader classLoader;
+    private final ContextReader reader;
+    private final Set<String> warnings = Collections.synchronizedSet(new LinkedHashSet<>());
 
     public MethodLayerAnalyzer(ApplicationContext context) {
         this.context = Objects.requireNonNull(context, "context");
         ClassLoader loader = context.getClassLoader();
         this.classLoader = loader != null ? loader : MethodLayerAnalyzer.class.getClassLoader();
+        this.reader = new ContextReader(context, classLoader);
+    }
+
+    /** Human-readable problems that did not stop the analysis, for example a bean read that hit a mock. */
+    public List<String> warnings() {
+        synchronized (warnings) {
+            return List.copyOf(warnings);
+        }
     }
 
     /**
@@ -259,7 +275,8 @@ public final class MethodLayerAnalyzer {
     /**
      * Authority literals of the annotations on these handlers, with the role prefix applied: SpEL
      * ({@code hasRole('X')} gives {@code ROLE_X}), {@code @Secured} as written, {@code @RolesAllowed} with the prefix.
-     * Handlers whose annotations conflict are skipped: the cell is REVIEW anyway.
+     * Authorities named through a context read ({@code hasRole(@roles.ADMIN)}) are read from the context; a read that
+     * fails adds no authority and a warning. Handlers whose annotations conflict are skipped: the cell is REVIEW anyway.
      */
     public Set<String> referencedAuthorities(Collection<HandlerMethod> handlers) {
         Objects.requireNonNull(handlers, "handlers");
@@ -282,9 +299,13 @@ public final class MethodLayerAnalyzer {
             }
             for (Found item : found) {
                 switch (item.kind()) {
-                    case PRE_AUTHORIZE, POST_AUTHORIZE ->
-                        authorities.addAll(spel.analyze((String) AnnotationUtils.getValue(item.annotation()))
-                                .referencedAuthorities());
+                    case PRE_AUTHORIZE, POST_AUTHORIZE -> {
+                        SpelAnalysis analysis = spel.analyze((String) AnnotationUtils.getValue(item.annotation()));
+                        authorities.addAll(analysis.referencedAuthorities());
+                        for (AuthorityRead read : analysis.authorityReads()) {
+                            authorities.addAll(readAuthorities(read));
+                        }
+                    }
                     case SECURED -> {
                         for (String value : values(item.annotation())) {
                             if (!value.startsWith("IS_AUTHENTICATED_")) {
@@ -355,7 +376,11 @@ public final class MethodLayerAnalyzer {
                     if (!analysis.parseable()) {
                         review = true;
                     } else if (analysis.argumentIndependent()) {
-                        blackBoxOrders.add(kind.interceptor.getOrder());
+                        if (readable(analysis)) {
+                            blackBoxOrders.add(kind.interceptor.getOrder());
+                        } else {
+                            review = true; // Spring would decide with a value that is not the application's
+                        }
                     } else {
                         evaluated.add(analysis);
                     }
@@ -375,6 +400,38 @@ public final class MethodLayerAnalyzer {
             }
         }
         return new Plan(blackBox, evaluated, conditional, review, denialHandled);
+    }
+
+    /** Whether every context read of the rule has a real value; warns about the first one that has not. */
+    private boolean readable(SpelAnalysis analysis) {
+        for (String read : analysis.contextReads()) {
+            ContextReader.Outcome outcome = reader.read(read);
+            if (!outcome.readable()) {
+                warnUnreadable(outcome);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Set<String> readAuthorities(AuthorityRead read) {
+        ContextReader.Outcome outcome = reader.read(read.expression());
+        if (!outcome.readable()) {
+            warnUnreadable(outcome);
+            return Set.of();
+        }
+        Optional<Set<String>> names = read.authorities(outcome.value());
+        if (names.isEmpty()) {
+            warnings.add("No subject from `" + read.expression() + "`: it is a "
+                    + outcome.value().getClass().getName() + ", not a String, String[] or collection of String.");
+            return Set.of();
+        }
+        return names.get();
+    }
+
+    /** One message per read, whether discovery or a rule hit it first. */
+    private void warnUnreadable(ContextReader.Outcome outcome) {
+        warnings.add(outcome.problem() + " Rules that read it are needs review (!) and it adds no subject.");
     }
 
     private Verdict decide(Subject subject, Plan plan, Object bean, Method method, Config config) {
