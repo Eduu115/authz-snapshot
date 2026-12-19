@@ -31,6 +31,11 @@ import org.opentest4j.AssertionFailedError;
  * <p>When a check fails, the snapshot the application produces now is written next to the committed one as
  * {@code <name>.new.md}, so a CI job can upload it as an artifact and a developer can diff or copy it. It is removed
  * again by the next run that matches or updates.
+ *
+ * <p>The {@code assert} methods are the stable API. {@link #markdown()}, {@link #snapshotFile()} and
+ * {@link #baselineFile()} are stable too. {@link #result()}, {@link #matrix()}, {@link #findings()} and
+ * {@link #baselineResult()} return types of the internal modules: they are for tooling and may change in any
+ * release.
  */
 public final class AuthzReport {
 
@@ -58,11 +63,22 @@ public final class AuthzReport {
         this.reporter = Objects.requireNonNull(reporter, "reporter");
     }
 
-    /** The full analysis: matrix, HTTP rules, method security flag and warnings. */
+    /**
+     * The full analysis: matrix, HTTP rules, method security flag and warnings.
+     *
+     * <p><strong>For tooling.</strong> Returns a type of the internal modules, which may change in any release. Tests
+     * use the {@code assert} methods.
+     */
     public AnalysisResult result() {
         return result;
     }
 
+    /**
+     * The access matrix of the analysis.
+     *
+     * <p><strong>For tooling.</strong> Returns a type of the internal modules, which may change in any release. Tests
+     * use the {@code assert} methods.
+     */
     public AccessMatrix matrix() {
         return result.matrix();
     }
@@ -72,7 +88,12 @@ public final class AuthzReport {
         return result.toMarkdown();
     }
 
-    /** Every finding of the analysis (AZ001 to AZ007), sorted by baseline key, before the baseline is applied. */
+    /**
+     * Every finding of the analysis (AZ001 to AZ007), sorted by baseline key, before the baseline is applied.
+     *
+     * <p><strong>For tooling.</strong> Returns a type of the internal modules, which may change in any release. Tests
+     * use the {@code assert} methods.
+     */
     public List<Finding> findings() {
         if (findings == null) {
             findings = Findings.of(result, settings.findingsOptions());
@@ -80,7 +101,12 @@ public final class AuthzReport {
         return findings;
     }
 
-    /** The findings split into accepted (in the baseline), remaining, and stale baseline entries. */
+    /**
+     * The findings split into accepted (in the baseline), remaining, and stale baseline entries.
+     *
+     * <p><strong>For tooling.</strong> Returns a type of the internal modules, which may change in any release. Tests
+     * use the {@code assert} methods.
+     */
     public BaselineResult baselineResult() {
         return baseline().apply(findings());
     }

@@ -17,7 +17,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 /**
  * Resolves {@link AuthzReport} parameters. The application context comes from {@code SpringExtension}, so the test
  * class must be a Spring test; without one, resolution fails with a message that says so. Registered by
- * {@link AuthzSnapshot}; users never reference it directly.
+ * {@link AuthzSnapshot}; users never reference it directly. Not part of the API: it may change in any release.
  */
 public final class AuthzSnapshotExtension implements ParameterResolver {
 
