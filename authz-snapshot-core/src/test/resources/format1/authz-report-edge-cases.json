@@ -1,0 +1,181 @@
+{
+  "formatVersion": 1,
+  "tool": {
+    "name": "authz-snapshot",
+    "version": "0.1.0-SNAPSHOT"
+  },
+  "matrix": {
+    "title": "Edge cases",
+    "notes": [
+      "a note"
+    ],
+    "subjects": [
+      {
+        "kind": "ANONYMOUS",
+        "name": "anon"
+      },
+      {
+        "kind": "AUTHENTICATED",
+        "name": "auth"
+      },
+      {
+        "kind": "AUTHORITY",
+        "name": "ROLE_ADMIN"
+      },
+      {
+        "kind": "CUSTOM",
+        "name": "owner of item 7"
+      }
+    ],
+    "rows": [
+      {
+        "method": "GET",
+        "path": "/actuator/beans",
+        "conditions": "",
+        "handler": "actuator:beans",
+        "source": "ACTUATOR",
+        "key": "GET /actuator/beans",
+        "verdicts": {
+          "anon": "ALLOW",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "owner of item 7": "ALLOW"
+        },
+        "explanation": "http c1 /actuator/** permitAll"
+      },
+      {
+        "method": "POST",
+        "path": "/api/items",
+        "conditions": "params=[draft]",
+        "handler": "ItemController#draft",
+        "source": "MVC",
+        "key": "POST /api/items [params=[draft]]",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "owner of item 7": "ALLOW"
+        },
+        "explanation": "http c1 /api/** authenticated"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/items/{id}",
+        "conditions": "",
+        "handler": "ItemController#update",
+        "source": "MVC",
+        "key": "PUT /api/items/{id}",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "CONDITIONAL",
+          "ROLE_ADMIN": "ALLOW",
+          "owner of item 7": "ALLOW"
+        },
+        "explanation": "method ItemController#update @PreAuthorize(\"hasRole('ADMIN') or @items.isOwner(#id)\")"
+      },
+      {
+        "method": "GET",
+        "path": "/files/{ext:json|xml}",
+        "conditions": "",
+        "handler": "FileController#get",
+        "source": "MVC",
+        "key": "GET /files/{ext:json|xml}",
+        "verdicts": {
+          "anon": "ALLOW",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "owner of item 7": "ALLOW"
+        },
+        "explanation": ""
+      },
+      {
+        "method": "GET",
+        "path": "/fn/ping",
+        "conditions": "",
+        "handler": "RouterConfig#ping",
+        "source": "ROUTER_FUNCTION",
+        "key": "GET /fn/ping",
+        "verdicts": {
+          "anon": "REVIEW",
+          "auth": "REVIEW",
+          "ROLE_ADMIN": "REVIEW",
+          "owner of item 7": "REVIEW"
+        },
+        "explanation": "http c1 /fn/** access(...)"
+      },
+      {
+        "method": "GET",
+        "path": "/legacy",
+        "conditions": "",
+        "handler": "LegacyServlet",
+        "source": "OTHER",
+        "key": "GET /legacy",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "owner of item 7": "DENY"
+        },
+        "explanation": "http c1 /legacy hasRole('ADMIN')"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "ruleId": "AZ001",
+      "severity": "WARNING",
+      "baselineKey": "AZ001 PUT /api/items/{id}",
+      "endpoint": "PUT /api/items/{id}",
+      "target": null,
+      "message": "Ownership is checked by a bean call.",
+      "remediation": "Check the owner in the method.",
+      "location": {
+        "className": "com.example.ItemController",
+        "methodName": "update",
+        "line": 42
+      }
+    },
+    {
+      "ruleId": "AZ004",
+      "severity": "ERROR",
+      "baselineKey": "AZ004",
+      "endpoint": null,
+      "target": null,
+      "message": "@PreAuthorize is present but method security is not enabled.",
+      "remediation": "Add @EnableMethodSecurity.",
+      "location": null
+    },
+    {
+      "ruleId": "AZ005",
+      "severity": "WARNING",
+      "baselineKey": "AZ005 /api/typo/** (c2)",
+      "endpoint": null,
+      "target": "/api/typo/** (c2)",
+      "message": "This rule can never match.",
+      "remediation": "Remove it or move it above the rule that hides it.",
+      "location": {
+        "className": "com.example.SecurityConfig",
+        "methodName": null,
+        "line": 0
+      }
+    },
+    {
+      "ruleId": "AZ006",
+      "severity": "ERROR",
+      "baselineKey": "AZ006 GET /actuator/beans",
+      "endpoint": "GET /actuator/beans",
+      "target": null,
+      "message": "A sensitive actuator endpoint is public.",
+      "remediation": "Restrict /actuator/**.",
+      "location": {
+        "className": "com.example.SecurityConfig",
+        "methodName": "filterChain",
+        "line": 0
+      }
+    }
+  ],
+  "warnings": [
+    "[authz-snapshot] Bean 'items' is called from @PreAuthorize; cells that depend on it are '?'.",
+    "[authz-snapshot] Second warning, with \"quotes\" and a \\ backslash."
+  ]
+}
