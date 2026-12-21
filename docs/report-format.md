@@ -88,7 +88,8 @@ The output is pretty-printed UTF-8 JSON with a final newline, and is the same fo
 ### Reading it
 
 - **Ignore unknown fields.** Fields are added within formatVersion 1 (`warnings` was); a reader that rejects unknown
-  fields will break on a minor upgrade.
+  fields will break on a minor upgrade. `rows[].verdicts` is the exception: its keys are the `name`s in
+  `matrix.subjects`, never fields.
 - **Tolerate new rule ids and new `source` values.** New rules (AZ008 and later) and new discovery sources may appear
   within formatVersion 1.
 - Treat `message`, `remediation` and `explanation` as display text. Match findings by `ruleId` and `baselineKey`, rows
@@ -98,7 +99,7 @@ The output is pretty-printed UTF-8 JSON with a final newline, and is the same fo
 
 formatVersion 1 is frozen from 0.1.0. Within it, a later version may:
 
-- add fields, anywhere;
+- add fields to any object except `rows[].verdicts`, whose keys are subject names (one per column), not fields;
 - add values to `findings[].ruleId` and `rows[].source`;
 - change the human texts (`message`, `remediation`, `explanation`, `warnings`).
 

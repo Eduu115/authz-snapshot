@@ -8,6 +8,7 @@ import es.gubia.authzsnapshot.core.model.Endpoint;
 import es.gubia.authzsnapshot.core.model.EndpointSource;
 import es.gubia.authzsnapshot.core.model.HttpMethod;
 import es.gubia.authzsnapshot.core.model.Subject;
+import es.gubia.authzsnapshot.core.model.SubjectKind;
 import es.gubia.authzsnapshot.core.model.Verdict;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -130,6 +131,16 @@ public final class SnapshotParser {
                 throw new SnapshotFormatException(
                         customLine, "custom subject '" + name + "' is not a column of the table");
             }
+        }
+        List<String> customInColumnOrder = subjects.stream()
+                .filter(s -> s.kind() == SubjectKind.CUSTOM)
+                .map(Subject::name)
+                .toList();
+        if (!customNames.equals(customInColumnOrder)) {
+            throw new SnapshotFormatException(
+                    customLine,
+                    "the custom subjects are not in column order, expected '" + CUSTOM_PREFIX
+                            + String.join(CUSTOM_SEPARATOR, customInColumnOrder) + "'");
         }
 
         // Separator.

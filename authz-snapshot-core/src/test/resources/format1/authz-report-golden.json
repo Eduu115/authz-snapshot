@@ -1,0 +1,536 @@
+{
+  "formatVersion": 1,
+  "tool": {
+    "name": "authz-snapshot",
+    "version": "0.1.0-SNAPSHOT"
+  },
+  "matrix": {
+    "title": "golden",
+    "notes": [
+      "Custom filters, not interpreted: `RequestIdFilter`"
+    ],
+    "subjects": [
+      {
+        "kind": "ANONYMOUS",
+        "name": "anon"
+      },
+      {
+        "kind": "AUTHENTICATED",
+        "name": "auth"
+      },
+      {
+        "kind": "AUTHORITY",
+        "name": "ROLE_ADMIN"
+      },
+      {
+        "kind": "AUTHORITY",
+        "name": "ROLE_STUDENT"
+      },
+      {
+        "kind": "AUTHORITY",
+        "name": "ROLE_TEACHER"
+      },
+      {
+        "kind": "AUTHORITY",
+        "name": "SCOPE_reports"
+      }
+    ],
+    "rows": [
+      {
+        "method": "GET",
+        "path": "/actuator",
+        "conditions": "",
+        "handler": "actuator:links",
+        "source": "ACTUATOR",
+        "key": "GET /actuator",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "DENY",
+          "ROLE_TEACHER": "DENY",
+          "SCOPE_reports": "DENY"
+        },
+        "explanation": "http c3 /actuator/** hasAnyAuthority(ROLE_ADMIN)"
+      },
+      {
+        "method": "GET",
+        "path": "/actuator/beans",
+        "conditions": "",
+        "handler": "actuator:beans",
+        "source": "ACTUATOR",
+        "key": "GET /actuator/beans",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 /actuator/beans authenticated"
+      },
+      {
+        "method": "GET",
+        "path": "/actuator/health",
+        "conditions": "",
+        "handler": "actuator:health",
+        "source": "ACTUATOR",
+        "key": "GET /actuator/health",
+        "verdicts": {
+          "anon": "ALLOW",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 /actuator/health/** permitAll"
+      },
+      {
+        "method": "GET",
+        "path": "/actuator/health/**",
+        "conditions": "",
+        "handler": "actuator:health",
+        "source": "ACTUATOR",
+        "key": "GET /actuator/health/**",
+        "verdicts": {
+          "anon": "ALLOW",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 /actuator/health/** permitAll"
+      },
+      {
+        "method": "GET",
+        "path": "/admin/stats",
+        "conditions": "",
+        "handler": "AdminController#stats",
+        "source": "MVC",
+        "key": "GET /admin/stats",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "DENY",
+          "ROLE_TEACHER": "DENY",
+          "SCOPE_reports": "DENY"
+        },
+        "explanation": "http c2 any request hasAnyAuthority(ROLE_ADMIN)"
+      },
+      {
+        "method": "GET",
+        "path": "/api/items",
+        "conditions": "",
+        "handler": "ItemController#list",
+        "source": "MVC",
+        "key": "GET /api/items",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 GET /api/items/** authenticated"
+      },
+      {
+        "method": "POST",
+        "path": "/api/items",
+        "conditions": "",
+        "handler": "ItemController#create",
+        "source": "MVC",
+        "key": "POST /api/items",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "DENY",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "DENY"
+        },
+        "explanation": "http c3 /api/items/** permitAll · @PreAuthorize(hasRole('TEACHER'))"
+      },
+      {
+        "method": "GET",
+        "path": "/api/items/stats",
+        "conditions": "",
+        "handler": "ItemController#stats",
+        "source": "MVC",
+        "key": "GET /api/items/stats",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "DENY",
+          "ROLE_TEACHER": "DENY",
+          "SCOPE_reports": "DENY"
+        },
+        "explanation": "http c3 GET /api/items/** authenticated · @PreAuthorize(hasRole('ADMIN')) via @IsAdmin"
+      },
+      {
+        "method": "GET",
+        "path": "/api/items/{id}",
+        "conditions": "",
+        "handler": "ItemController#get",
+        "source": "MVC",
+        "key": "GET /api/items/{id}",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 GET /api/items/** authenticated"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/items/{id}",
+        "conditions": "",
+        "handler": "ItemController#update",
+        "source": "MVC",
+        "key": "PUT /api/items/{id}",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "DENY",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "DENY"
+        },
+        "explanation": "http c3 /api/items/** permitAll · @PreAuthorize(hasAnyRole('TEACHER','ADMIN'))"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/items/{id}",
+        "conditions": "",
+        "handler": "ItemController#delete",
+        "source": "MVC",
+        "key": "DELETE /api/items/{id}",
+        "verdicts": {
+          "anon": "CONDITIONAL",
+          "auth": "CONDITIONAL",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "CONDITIONAL",
+          "ROLE_TEACHER": "CONDITIONAL",
+          "SCOPE_reports": "CONDITIONAL"
+        },
+        "explanation": "http c3 /api/items/** permitAll · @PreAuthorize(hasRole('ADMIN') or @itemSecurity.isOwner(#id, authentication))"
+      },
+      {
+        "method": "GET",
+        "path": "/api/items/{id}/audit",
+        "conditions": "",
+        "handler": "ItemController#audit",
+        "source": "MVC",
+        "key": "GET /api/items/{id}/audit",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "DENY",
+          "ROLE_TEACHER": "DENY",
+          "SCOPE_reports": "DENY"
+        },
+        "explanation": "http c3 GET /api/items/** authenticated · @RolesAllowed(ADMIN)"
+      },
+      {
+        "method": "GET",
+        "path": "/api/items/{id}/draft",
+        "conditions": "",
+        "handler": "ItemController#draft",
+        "source": "MVC",
+        "key": "GET /api/items/{id}/draft",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "CONDITIONAL",
+          "ROLE_ADMIN": "CONDITIONAL",
+          "ROLE_STUDENT": "CONDITIONAL",
+          "ROLE_TEACHER": "CONDITIONAL",
+          "SCOPE_reports": "CONDITIONAL"
+        },
+        "explanation": "http c3 GET /api/items/** authenticated · @PostAuthorize(returnObject.owner == authentication.name)"
+      },
+      {
+        "method": "GET",
+        "path": "/api/items/{id}/progress",
+        "conditions": "",
+        "handler": "ItemController#progress",
+        "source": "MVC",
+        "key": "GET /api/items/{id}/progress",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "DENY"
+        },
+        "explanation": "http c3 GET /api/items/** authenticated · @PreAuthorize(hasRole('STUDENT'))"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/items/{id}/publish",
+        "conditions": "",
+        "handler": "ItemController#publish",
+        "source": "MVC",
+        "key": "PATCH /api/items/{id}/publish",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "DENY",
+          "ROLE_TEACHER": "DENY",
+          "SCOPE_reports": "DENY"
+        },
+        "explanation": "http c3 /api/items/** permitAll · @Secured(ROLE_ADMIN)"
+      },
+      {
+        "method": "GET",
+        "path": "/api/reports/summary",
+        "conditions": "",
+        "handler": "ReportController#summary",
+        "source": "MVC",
+        "key": "GET /api/reports/summary",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "DENY",
+          "ROLE_STUDENT": "DENY",
+          "ROLE_TEACHER": "DENY",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 /api/reports/** expr(hasAuthority('SCOPE_reports')) · @PreAuthorize(hasAuthority('SCOPE_reports')) on interface ReportsApi"
+      },
+      {
+        "method": "GET",
+        "path": "/api/tools/grader",
+        "conditions": "",
+        "handler": "TeacherToolsController#grader",
+        "source": "MVC",
+        "key": "GET /api/tools/grader",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "DENY",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "DENY",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "DENY"
+        },
+        "explanation": "http c3 any request authenticated · @PreAuthorize(hasRole('TEACHER')) on class"
+      },
+      {
+        "method": "GET",
+        "path": "/api/tools/open",
+        "conditions": "",
+        "handler": "TeacherToolsController#open",
+        "source": "MVC",
+        "key": "GET /api/tools/open",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 any request authenticated · @PreAuthorize(isAuthenticated())"
+      },
+      {
+        "method": "GET",
+        "path": "/api/typos",
+        "conditions": "",
+        "handler": "TypoController#list",
+        "source": "MVC",
+        "key": "GET /api/typos",
+        "verdicts": {
+          "anon": "DENY",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 any request authenticated"
+      },
+      {
+        "method": "GET",
+        "path": "/ignored/ping",
+        "conditions": "",
+        "handler": "IgnoredController#ping",
+        "source": "MVC",
+        "key": "GET /ignored/ping",
+        "verdicts": {
+          "anon": "ALLOW",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c1 no filters (web.ignoring)"
+      },
+      {
+        "method": "POST",
+        "path": "/public/feedback",
+        "conditions": "",
+        "handler": "PublicController#feedback",
+        "source": "MVC",
+        "key": "POST /public/feedback",
+        "verdicts": {
+          "anon": "ALLOW",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 /public/** permitAll"
+      },
+      {
+        "method": "GET",
+        "path": "/public/hello",
+        "conditions": "",
+        "handler": "PublicController#hello",
+        "source": "MVC",
+        "key": "GET /public/hello",
+        "verdicts": {
+          "anon": "ALLOW",
+          "auth": "ALLOW",
+          "ROLE_ADMIN": "ALLOW",
+          "ROLE_STUDENT": "ALLOW",
+          "ROLE_TEACHER": "ALLOW",
+          "SCOPE_reports": "ALLOW"
+        },
+        "explanation": "http c3 /public/** permitAll"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "ruleId": "AZ001",
+      "severity": "WARNING",
+      "baselineKey": "AZ001 PUT /api/items/{id}",
+      "endpoint": "PUT /api/items/{id}",
+      "target": null,
+      "message": "PUT /api/items/{id} changes an object identified by a path variable and is allowed for certain to ROLE_TEACHER, with no rule that looks at arguments or identity. Decided by: http c3 /api/items/** permitAll · @PreAuthorize(hasAnyRole('TEACHER','ADMIN')).",
+      "remediation": "If users must only change their own objects, check ownership: use a method-security expression that compares the object or the argument with the authenticated principal (for example @PreAuthorize with a bean call or #id), or verify ownership in the service layer. If any user with the role may legitimately change any object (for example an administrator), accept the finding in the baseline with that justification.",
+      "location": {
+        "className": "es.gubia.authzsnapshot.golden.web.ItemController",
+        "methodName": "update",
+        "line": 45
+      }
+    },
+    {
+      "ruleId": "AZ002",
+      "severity": "ERROR",
+      "baselineKey": "AZ002 POST /public/feedback",
+      "endpoint": "POST /public/feedback",
+      "target": null,
+      "message": "POST /public/feedback can be called without logging in (anon is allowed). Decided by: http c3 /public/** permitAll.",
+      "remediation": "Require authentication for the endpoint, or narrow the permitAll rule to the exact path and method that must be public. For intended public writes such as sign-up, accept the finding in the baseline and explain how abuse is limited (rate limiting, CAPTCHA, signature check).",
+      "location": {
+        "className": "es.gubia.authzsnapshot.golden.web.PublicController",
+        "methodName": "feedback",
+        "line": 17
+      }
+    },
+    {
+      "ruleId": "AZ003",
+      "severity": "INFO",
+      "baselineKey": "AZ003 DELETE /api/items/{id}",
+      "endpoint": "DELETE /api/items/{id}",
+      "target": null,
+      "message": "The HTTP layer allows every subject to call DELETE /api/items/{id}; only method security protects it. Decided by: http c3 /api/items/** permitAll · @PreAuthorize(hasRole('ADMIN') or @itemSecurity.isOwner(#id, authentication)).",
+      "remediation": "Add an HTTP-level rule (authenticated() or hasRole(...)) that matches the same paths, so both layers must agree. If the HTTP layer is deliberately open and the annotations are the single source of truth, accept the finding in the baseline.",
+      "location": {
+        "className": "es.gubia.authzsnapshot.golden.web.ItemController",
+        "methodName": "delete",
+        "line": 51
+      }
+    },
+    {
+      "ruleId": "AZ003",
+      "severity": "INFO",
+      "baselineKey": "AZ003 PATCH /api/items/{id}/publish",
+      "endpoint": "PATCH /api/items/{id}/publish",
+      "target": null,
+      "message": "The HTTP layer allows every subject to call PATCH /api/items/{id}/publish; only method security protects it. Decided by: http c3 /api/items/** permitAll · @Secured(ROLE_ADMIN).",
+      "remediation": "Add an HTTP-level rule (authenticated() or hasRole(...)) that matches the same paths, so both layers must agree. If the HTTP layer is deliberately open and the annotations are the single source of truth, accept the finding in the baseline.",
+      "location": {
+        "className": "es.gubia.authzsnapshot.golden.web.ItemController",
+        "methodName": "publish",
+        "line": 75
+      }
+    },
+    {
+      "ruleId": "AZ003",
+      "severity": "INFO",
+      "baselineKey": "AZ003 POST /api/items",
+      "endpoint": "POST /api/items",
+      "target": null,
+      "message": "The HTTP layer allows every subject to call POST /api/items; only method security protects it. Decided by: http c3 /api/items/** permitAll · @PreAuthorize(hasRole('TEACHER')).",
+      "remediation": "Add an HTTP-level rule (authenticated() or hasRole(...)) that matches the same paths, so both layers must agree. If the HTTP layer is deliberately open and the annotations are the single source of truth, accept the finding in the baseline.",
+      "location": {
+        "className": "es.gubia.authzsnapshot.golden.web.ItemController",
+        "methodName": "create",
+        "line": 28
+      }
+    },
+    {
+      "ruleId": "AZ003",
+      "severity": "INFO",
+      "baselineKey": "AZ003 PUT /api/items/{id}",
+      "endpoint": "PUT /api/items/{id}",
+      "target": null,
+      "message": "The HTTP layer allows every subject to call PUT /api/items/{id}; only method security protects it. Decided by: http c3 /api/items/** permitAll · @PreAuthorize(hasAnyRole('TEACHER','ADMIN')).",
+      "remediation": "Add an HTTP-level rule (authenticated() or hasRole(...)) that matches the same paths, so both layers must agree. If the HTTP layer is deliberately open and the annotations are the single source of truth, accept the finding in the baseline.",
+      "location": {
+        "className": "es.gubia.authzsnapshot.golden.web.ItemController",
+        "methodName": "update",
+        "line": 45
+      }
+    },
+    {
+      "ruleId": "AZ005",
+      "severity": "WARNING",
+      "baselineKey": "AZ005 /api/typo/**",
+      "endpoint": null,
+      "target": "/api/typo/**",
+      "message": "An HTTP security rule matches no endpoint of the application. Rule c3 /api/typo/** (hasAnyAuthority(ROLE_ADMIN)) decides no endpoint. The endpoints it was meant to restrict fall through to a later rule, which may be more permissive.",
+      "remediation": "Fix the matcher so it matches the intended endpoints, or remove the rule if the endpoints no longer exist. If the rule is intentionally defensive (for example for endpoints that exist only in some profiles), accept the finding in the baseline. A permitAll rule for static resources or filters needs no fix; accept it in the baseline if you also fail on info findings.",
+      "location": null
+    },
+    {
+      "ruleId": "AZ006",
+      "severity": "ERROR",
+      "baselineKey": "AZ006 GET /actuator/beans",
+      "endpoint": "GET /actuator/beans",
+      "target": null,
+      "message": "A sensitive actuator endpoint can be reached by anonymous or by any authenticated user. The endpoint 'beans' is allowed to any authenticated user.",
+      "remediation": "Restrict the endpoint to an administrative role, or stop exposing it (management.endpoints.web.exposure.include), or serve the management endpoints on a separate port that is not reachable from outside.",
+      "location": null
+    },
+    {
+      "ruleId": "AZ007",
+      "severity": "WARNING",
+      "baselineKey": "AZ007 GET /ignored/ping",
+      "endpoint": "GET /ignored/ping",
+      "target": null,
+      "message": "An endpoint is not covered by any security filter chain.",
+      "remediation": "Remove the path from web.ignoring() and use a permitAll rule inside a filter chain instead (so headers and the other protections still apply), or add a chain that matches the endpoint. Static resources are the usual legitimate case; accept the finding in the baseline for them.",
+      "location": {
+        "className": "es.gubia.authzsnapshot.golden.web.IgnoredController",
+        "methodName": "ping",
+        "line": 11
+      }
+    }
+  ],
+  "warnings": []
+}

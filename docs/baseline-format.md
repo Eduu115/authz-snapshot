@@ -78,10 +78,12 @@ The schema cannot express one more rule: two entries must not have the same `fin
 
 ### Reading is strict
 
-A baseline silences findings, so a reader never guesses. These are errors that fail the test, with a message that
-says where (`accepted[3] needs a string "justification"`, for example):
+A baseline silences findings, so a reader never guesses. The file is read as UTF-8 without a byte order mark. These
+are errors that fail the test, with a message that says where (`accepted[3] needs a string "justification"`, for
+example):
 
 - invalid JSON, including comments, trailing commas and duplicate keys in one object;
+- a UTF-8 byte order mark: it is not JSON whitespace, so it is an unexpected character at line 1, column 1;
 - a missing `formatVersion`, or any value other than the integer `1` (`"1"` and `1.0` are errors too);
 - a missing `accepted` array;
 - an unknown field, in the root object or in an entry (a typo such as `"justificaton"` is caught, not ignored);
@@ -91,14 +93,17 @@ says where (`accepted[3] needs a string "justification"`, for example):
 The order of the entries does not matter to a reader. The tool writes them sorted by `finding` (UTF-16 code unit
 order), with two-space indentation and a final newline, so a printed baseline diffs cleanly.
 
-A missing file is an empty baseline, not an error.
+A missing file is an empty baseline, not an error. Bytes that are not valid UTF-8 are an error too, reported without
+a position.
 
 ## Finding keys
 
 The `finding` value is the finding's baseline key: the rule id, then what the finding is about. It deliberately leaves
 out the message and the severity, so a reworded message or a new severity never invalidates an entry. An endpoint key
-is written exactly as in the snapshot's Method and Path cells: `<METHOD> <path>`, plus ` [<conditions>]` when the
-endpoint has conditions.
+is the snapshot's Method and Path cells, unescaped: `<METHOD> <path>`, plus ` [<conditions>]` when the endpoint has
+conditions. The cell escapes of the snapshot (`\|`, `\\`) are not used, so `GET /files/{ext:json|xml}` is written
+`/files/{ext:json\|xml}` in the Path cell and `AZ001 GET /files/{ext:json|xml}` as a key (in JSON, a `\` in a key is
+written `\\` as in any JSON string).
 
 | Rule | Key | Example |
 |---|---|---|
@@ -110,11 +115,16 @@ endpoint has conditions.
 | AZ006 | `AZ006 <endpoint key>` | `AZ006 GET /actuator/beans` |
 | AZ007 | `AZ007 <endpoint key>` | `AZ007 GET /ignored/ping` |
 
-AZ005 names the rule by its matcher, not by its position, so inserting another rule never changes the key. Only when
-several dead rules share a matcher is the key made unique: with the chain when they are in different chains
-(`AZ005 /x/** (c2)`), with the chain and rule number when they are in the same chain (`AZ005 /x/** (c2#4)`). Such a
-position-based key changes when rules are inserted before it; that is the rare case where an entry goes stale on its
-own.
+AZ005 names the rule by its matcher (whitespace collapsed), not by its position. Only when several dead rules share a
+matcher is the key made unique: with the chain when they are in different chains (`AZ005 /x/** (c2)`), with the chain
+and rule number when they are in the same chain (`AZ005 /x/** (c2#4)`). Only dead rules are counted, so:
+
+- inserting or removing a rule that is not dead, or a dead rule with another matcher, never changes the key;
+- another dead rule with the same matcher (a new rule, or an existing one that stops deciding endpoints) adds the
+  suffix, and the entry without it goes stale; when one of two such rules stops being dead, the other loses its
+  suffix;
+- a suffixed key also changes when a chain is inserted before its chain, and a `(cN#M)` key when any rule, dead or
+  not, is inserted before it in its chain.
 
 Keys are compared as exact strings. A key is not validated against the rules: an entry for a rule id that does not
 exist, or with a typo in the path, is valid JSON and simply never matches, so it is reported as stale.
@@ -144,5 +154,5 @@ therefore a new formatVersion. A newer tool keeps reading formatVersion 1.
 
 Finding keys are part of the contract too. A change to how a rule builds its key (for example to how an endpoint key
 or an AZ005 matcher is written) would turn existing entries stale and needs the same care as a format change: avoid
-it, and if it cannot be avoided, announce it in the release notes with the old and new key. New rules (AZ008 and
-later) add new keys and break nothing.
+it, and if it cannot be avoided, announce it in [CHANGELOG.md](../CHANGELOG.md) with the old and new key. New rules
+(AZ008 and later) add new keys and break nothing.

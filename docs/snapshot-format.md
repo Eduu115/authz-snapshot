@@ -54,7 +54,8 @@ Writers must produce exactly this layout, so that the same matrix always produce
    sequences.
 9. **Custom subjects:** when a matrix has custom subjects, an extra note line
    `- Custom subjects: <name>, <name>` is written first among the notes, so the parser can tell custom columns from
-   authorities. Parsers consume this line and do not keep it as a note.
+   authorities. The names are listed in column order; any other order is an error. Parsers consume this line and do
+   not keep it as a note.
 10. **Parsing is tolerant only of `\r\n`:** it normalises them to `\n` (Windows checkouts with `core.autocrlf`).
     Anything else that deviates from the layout is an error that names the line number. That includes trailing
     whitespace, a missing final newline, rows or subjects out of canonical order, and duplicate endpoints.
@@ -99,7 +100,7 @@ Findings use the same rule name in their messages (`Decided by: http c1 /api/** 
 
 **The Why text is not frozen.** Its wording is output, not syntax: a later version may explain a decision better (as
 RC2 did). Such a change never needs a new format version, but it is a difference (see [Comparison](#comparison)), so
-it is always announced in the release notes.
+it is always announced in [CHANGELOG.md](../CHANGELOG.md).
 
 **Upgrading from 0.1.0-RC1.** RC1 named rules by position (`http c1#3 authenticated`). The format version did not
 change, so RC1 snapshots still parse, but the first comparison after upgrading reports an explanation-only change on
@@ -150,7 +151,8 @@ from RC1 to RC2.
 - Making the parser accept more, as long as it still accepts every format-1 file with the same meaning: for example
   tolerating a UTF-8 byte order mark.
 
-**Breaking** (needs format 2, a parser that still reads format 1, and a migration note in the release notes):
+**Breaking** (needs format 2, a parser that still reads format 1, and a migration note in
+[CHANGELOG.md](../CHANGELOG.md)):
 
 - Any new or optional line outside the notes and the table: a new header line, a line between the legend and the
   notes, a footer. The format-1 parser rejects them, so a file with them would not be format 1.

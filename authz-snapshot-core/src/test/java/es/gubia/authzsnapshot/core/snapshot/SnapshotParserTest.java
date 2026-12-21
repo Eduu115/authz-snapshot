@@ -84,6 +84,21 @@ class SnapshotParserTest {
     }
 
     @Test
+    void rejectsCustomSubjectsOutOfColumnOrder() {
+        AccessMatrix m = new AccessMatrix(
+                "t", List.of(ANON, Subject.custom("alice2"), Subject.custom("bob")), List.of(), List.of());
+        String written = writer.write(m);
+        String swapped = written.replace("- Custom subjects: alice2, bob", "- Custom subjects: bob, alice2");
+        assertThat(swapped).isNotEqualTo(written);
+        int line = (int) written.lines()
+                        .takeWhile(l -> !l.startsWith("- Custom subjects: "))
+                        .count()
+                + 1;
+
+        assertFails(swapped, line, "not in column order, expected 'Custom subjects: alice2, bob'");
+    }
+
+    @Test
     void acceptsCrLfLineEndings() {
         assertThat(parser.parse(SPEC_EXAMPLE.replace("\n", "\r\n"))).isEqualTo(SnapshotWriterTest.specExample());
     }

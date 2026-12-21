@@ -54,6 +54,8 @@ class FormatOneSamplesTest {
     private static final String EDGE = "authz-snapshot-edge-cases.md";
     private static final String BASELINE = "authz-baseline.json";
     private static final String REPORT = "authz-report.json";
+    private static final String REPORT_GOLDEN = "authz-report-golden.json";
+    private static final String REPORT_EDGE = "authz-report-edge-cases.json";
 
     private final SnapshotParser parser = new SnapshotParser();
     private final SnapshotWriter writer = new SnapshotWriter();
@@ -66,7 +68,9 @@ class FormatOneSamplesTest {
         RC2 + ", 0bc870e70dc490d5dd8d1b7d4dbf88ff85c43087a77374da2c6d6f2e3a311e18",
         EDGE + ", 98d091455f06910e66d33c3f545ddd56fdef031a7758a64b5d9471ed746cadda",
         BASELINE + ", db01a789b619db0e91428db972d9749a48089e1cd7e860d7465af33447e114e5",
-        REPORT + ", cec791e9e5008d4adfaeeb48a55883fd36b45e167f165a8730b0f47ecb341fc9"
+        REPORT + ", cec791e9e5008d4adfaeeb48a55883fd36b45e167f165a8730b0f47ecb341fc9",
+        REPORT_GOLDEN + ", 351309bff86557bcb75bb0b0d11b2396add07ca795cc821d4cc8df56e6adcc88",
+        REPORT_EDGE + ", 6a7a3f3d9533f1b13d69e5d1f9df1b05a7d7d696830fa7eed37c113426b71f8f"
     })
     void samplesAreFrozen(String name, String sha256) throws NoSuchAlgorithmException {
         byte[] bytes = sample(name).getBytes(StandardCharsets.UTF_8);
@@ -237,8 +241,60 @@ class FormatOneSamplesTest {
     }
 
     @Test
-    void theCurrentWriterKeepsEveryFieldOfTheFrozenReport() {
-        Map<String, Object> frozen = json(REPORT);
+    void aRealReportOfTheGoldenAppHasTheSnapshotAccessAndTheEndpointSources() {
+        Map<String, Object> report = json(REPORT_GOLDEN);
+        AccessMatrix real = matrixOf(report);
+        AccessMatrix snapshot = parser.parse(sample(RC2));
+
+        // The snapshot file does not store the source, so compare everything else.
+        assertThat(withSourcesAsMvc(real)).isEqualTo(snapshot);
+        assertThat(real.rows())
+                .filteredOn(r -> r.endpoint().source() == EndpointSource.ACTUATOR)
+                .extracting(r -> r.endpoint().handler())
+                .isNotEmpty()
+                .allSatisfy(handler -> assertThat(handler).startsWith("actuator:"));
+        assertThat(findingsOf(report, real))
+                .extracting(Finding::baselineKey)
+                .containsExactly(
+                        "AZ001 PUT /api/items/{id}",
+                        "AZ002 POST /public/feedback",
+                        "AZ003 DELETE /api/items/{id}",
+                        "AZ003 PATCH /api/items/{id}/publish",
+                        "AZ003 POST /api/items",
+                        "AZ003 PUT /api/items/{id}",
+                        "AZ005 /api/typo/**",
+                        "AZ006 GET /actuator/beans",
+                        "AZ007 GET /ignored/ping");
+    }
+
+    @Test
+    void theEdgeCaseReportCoversWhatTheGoldenAppDoesNot() {
+        Map<String, Object> report = json(REPORT_EDGE);
+        AccessMatrix matrix = matrixOf(report);
+
+        assertThat(matrix.rows()).extracting(r -> r.endpoint().source()).contains(EndpointSource.values());
+        assertThat(matrix.subjects()).extracting(Subject::kind).contains(SubjectKind.values());
+        assertThat(findingsOf(report, matrix))
+                .anySatisfy(f -> {
+                    assertThat(f.ruleId()).isEqualTo("AZ004");
+                    assertThat(f.endpoint()).isNull();
+                    assertThat(f.target()).isNull();
+                    assertThat(f.location()).isNull();
+                })
+                .anySatisfy(f -> {
+                    assertThat(f.location()).isNotNull();
+                    assertThat(f.location().methodName()).isNull();
+                    assertThat(f.location().line()).isZero();
+                });
+        assertThat(array(report.get("warnings")))
+                .hasSize(2)
+                .allSatisfy(w -> assertThat(w).isInstanceOf(String.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({REPORT, REPORT_GOLDEN, REPORT_EDGE})
+    void theCurrentWriterKeepsEveryFieldOfTheFrozenReport(String name) {
+        Map<String, Object> frozen = json(name);
         AccessMatrix matrix = matrixOf(frozen);
         List<Finding> findings = findingsOf(frozen, matrix);
         @SuppressWarnings("unchecked")
@@ -324,6 +380,17 @@ class FormatOneSamplesTest {
         List<String> notes =
                 array(matrix.get("notes")).stream().map(String.class::cast).toList();
         return new AccessMatrix((String) matrix.get("title"), new ArrayList<>(subjects.values()), notes, rows);
+    }
+
+    private static AccessMatrix withSourcesAsMvc(AccessMatrix matrix) {
+        List<AccessRow> rows = matrix.rows().stream()
+                .map(r -> {
+                    Endpoint e = r.endpoint();
+                    Endpoint mvc = new Endpoint(e.method(), e.path(), e.conditions(), e.handler(), EndpointSource.MVC);
+                    return AccessRow.of(mvc, r.verdicts(), r.explanation());
+                })
+                .toList();
+        return new AccessMatrix(matrix.title(), matrix.subjects(), matrix.notes(), rows);
     }
 
     /** Rebuilds the findings of a report; endpoint keys are resolved against the matrix. */
